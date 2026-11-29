@@ -1,5 +1,4 @@
 const audio = new Audio();
-audio.playbackRate = 0.85;
 const status = document.getElementById('demo-status');
 const stop = document.getElementById('stop-demo');
 let activeLine = null;
@@ -18,7 +17,7 @@ for (const button of document.querySelectorAll('.demo-line')) {
     activeLine = button;
     button.setAttribute('aria-current', 'true');
     audio.src = 'assets/' + button.dataset.clip;
-    audio.playbackRate = 0.85;
+    audio.playbackRate = 0.95;
     stop.disabled = false;
     status.textContent = 'Reading this line';
     try {

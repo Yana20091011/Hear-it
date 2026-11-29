@@ -54,6 +54,8 @@ h1 { font-size: clamp(3.4rem, 7vw, 6.55rem); line-height: .98; letter-spacing: -
 #stop-demo, #copy-address { padding: .5rem .72rem; background: #fff; border: 1px solid var(--border); border-radius: .45rem; font-weight: 650; min-height: 2.75rem; }
 .methods { border-top: 1px solid var(--border); padding-block: clamp(2.3rem, 5vw, 4.75rem); }
 .methods h2, .install h2 { font-size: clamp(1.95rem, 4vw, 3.35rem); letter-spacing: -.055em; line-height: 1.1; }
+.reader-settings > p, #hearit-settings-panel { margin-top: 1rem; }
+.settings-frame { display: block; width: 100%; max-width: 51rem; height: 34rem; border: 1px solid var(--border); border-radius: .85rem; background: #eff4f1; }
 .methods-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem 3rem; margin-top: 1.3rem; }
 .methods-grid article { border-left: .2rem solid #60a58c; padding: .1rem 0 .1rem 1rem; }
 .methods-grid h3 { font-size: 1.25rem; margin-bottom: .4rem; }

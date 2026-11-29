@@ -26,7 +26,7 @@
         <h1 id="heading">Hear what’s<br>on your screen.</h1>
         <p class="summary">Click text or a control to hear it aloud, right on the web page or in a Windows app.</p>
         <div class="hero-actions">
-          <a class="button primary" href="downloads/Point-and-Read-extension.zip?v=1.5.0" download="Point-and-Read-extension-1.5.0.zip">Download browser extension</a>
+          <a class="button primary" href="downloads/Point-and-Read-extension.zip?v=1.6.0" download="Point-and-Read-extension-1.6.0.zip">Download browser extension</a>
           <a class="button secondary" href="downloads/Point-and-Read-Desktop.zip?v=1.7.0" download="Point-and-Read-Desktop-1.7.0.zip">Download Windows app</a>
           <a class="text-link" href="#install">Setup guide</a>
         </div>
@@ -49,9 +49,9 @@
     <section class="methods container" aria-labelledby="methods-heading">
       <h2 id="methods-heading">Two ways to read</h2>
       <div class="methods-grid">
-        <article>
+        <article id="across-tabs">
           <h3>On a web page</h3>
-          <p>Press <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> to start reading. Use the arrow keys to hear links, controls, and text in page order. Press <kbd>Enter</kbd> to open the selected item. Try it on a page with a list of books.</p>
+          <p>In Point &amp; Read, choose <strong>Enable across tabs</strong> and allow website access. Click-to-read stays on as you open a site’s Home page, reload, or switch to another ordinary web tab. Use the arrow keys to hear items and <kbd>Enter</kbd> to open them. Press <kbd>Esc</kbd> or <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> to turn it off.</p>
         </article>
         <article>
           <h3>In Windows apps</h3>
@@ -67,8 +67,8 @@
       <details class="compatibility-help">
         <summary>When reading or opening an item doesn’t work</summary>
         <p>Click an image to hear its description or visible text. Point &amp; Read says “Unidentified image” when neither is available.</p>
-        <p>In Google Docs, press <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> to hear the visible part of the document. Scroll down and press it again when you reach the next part.</p>
-        <p>Browser settings and some PDF views restrict direct click-to-read. Point &amp; Read reads visible text on the same tab when the browser allows a capture. Press <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> to request it on any tab. Press the shortcut again to stop.</p>
+        <p>In Google Docs, press <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> to hear the visible part of the document. Scroll down and press it again when you reach the next part.</p>
+        <p>The browser’s New Tab page, settings, and some PDF views restrict click-to-read. Press <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> to hear visible text on the same tab when capture is available. Press the shortcut again to stop.</p>
         <p>On Windows, double-click a desktop shortcut to open it. For other controls, stay on the same item while you double-click. Windows still controls which apps accept the click.</p>
         <p>Click taskbar icons as usual while Explore mode is on. To hear a taskbar item, point at it and press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd>.</p>
         <p>Press <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> to select an area. Explore mode pauses for the screenshot. It also pauses when you press <kbd>Print Screen</kbd>. Enable it again when you’re finished.</p>
@@ -87,7 +87,7 @@
       <div class="container install-inner">
         <div class="install-intro">
           <h2 id="install-heading">Install the extension</h2>
-          <p><a href="downloads/Point-and-Read-extension.zip?v=1.5.0" download="Point-and-Read-extension-1.5.0.zip">Download the browser extension ZIP</a> and choose <strong>Extract All</strong> in File Explorer.</p>
+          <p><a href="downloads/Point-and-Read-extension.zip?v=1.6.0" download="Point-and-Read-extension-1.6.0.zip">Download the browser extension ZIP</a> and choose <strong>Extract All</strong> in File Explorer.</p>
           <div class="browsers" role="group" aria-label="Choose your browser">
             <button class="browser-choice" type="button" data-browser="chrome" aria-pressed="true">Chrome</button>
             <button class="browser-choice" type="button" data-browser="edge" aria-pressed="false">Edge</button>
@@ -102,7 +102,7 @@
         <ol class="steps">
           <li><strong>Open the browser’s Extensions page.</strong><span>Paste the address shown here into the address bar. Turn on <strong class="inline-label">Developer mode</strong>.</span></li>
           <li><strong>Choose Load unpacked.</strong><span>In the folder picker, select the extracted <code>Point-and-Read-extension</code> folder itself. It contains <code>manifest.json</code>.</span></li>
-          <li><strong>Start reading on a web page.</strong><span>Press <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> and listen for the confirmation. You can also open <strong class="inline-label">Point &amp; Read</strong> from the toolbar. Keep desktop Explore mode off while using the extension.</span></li>
+          <li><strong>Choose where to read.</strong><span>Open <strong class="inline-label">Point &amp; Read</strong> and choose <strong class="inline-label">Enable across tabs</strong> or <strong class="inline-label">Enable on this tab only</strong>. Keep desktop Explore mode off while using the browser extension.</span></li>
         </ol>
       </div>
     </section>

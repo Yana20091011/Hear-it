@@ -59,9 +59,13 @@ h1 { font-size: clamp(3.4rem, 7vw, 6.55rem); line-height: .98; letter-spacing: -
 .methods-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem 3rem; margin-top: 1.3rem; }
 .methods-grid article { border-left: .2rem solid #60a58c; padding: .1rem 0 .1rem 1rem; }
 .methods-grid h3 { font-size: 1.25rem; margin-bottom: .4rem; }
+.methods-grid article p + p { margin-top: .55rem; }
 .methods p, .install p, .steps span { line-height: 1.65; color: var(--muted); }
 .bookmark-help { margin-top: 1.3rem; max-width: 72ch; }
 .bookmark-help p { margin-top: .45rem; }
+.keyboard-guide { display: grid; gap: .6rem; margin: .7rem 0; }
+.keyboard-guide > div { display: flex; flex-wrap: wrap; gap: .35rem 1rem; justify-content: space-between; }
+.keyboard-guide dd { margin: 0; }
 .privacy { margin-top: 1.4rem; }
 .install { background: #e7f0e9; border-block: 1px solid var(--border); padding-block: clamp(2.2rem, 6vw, 4.5rem); }
 .desktop-install { background: #f5f8f5; border-top: 0; }

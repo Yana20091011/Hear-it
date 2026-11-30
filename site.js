@@ -1,6 +1,8 @@
 const audio = new Audio();
 const status = document.getElementById('demo-status');
 const stop = document.getElementById('stop-demo');
+const lineList = document.querySelector('.demo-lines');
+const lines = Array.from(lineList.querySelectorAll('.demo-line'));
 let activeLine = null;
 let playback = 0;
 
@@ -9,7 +11,7 @@ function finish(message) {
   status.textContent = message;
 }
 
-for (const button of document.querySelectorAll('.demo-line')) {
+for (const button of lines) {
   button.addEventListener('click', async () => {
     const request = ++playback;
     audio.pause();
@@ -27,6 +29,17 @@ for (const button of document.querySelectorAll('.demo-line')) {
     }
   });
 }
+
+lineList.addEventListener('keydown', event => {
+  if (!['ArrowUp', 'ArrowDown'].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const current = lines.indexOf(event.target);
+  if (current < 0) return;
+  event.preventDefault();
+  const next = lines[current + (event.key === 'ArrowDown' ? 1 : -1)];
+  if (!next) return;
+  next.focus();
+  next.click();
+});
 
 audio.addEventListener('ended', () => finish('Ready to read'));
 stop.addEventListener('click', () => {

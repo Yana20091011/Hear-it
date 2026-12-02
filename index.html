@@ -32,7 +32,7 @@
           <h1 id="heading">Hear what’s on your screen.</h1>
           <p class="summary">Click or use the arrow keys to hear text, links, and controls in your browser or in Windows apps.</p>
           <div class="hero-actions">
-            <a class="button primary" href="downloads/EchoLen-1.8.6.zip" download>Download for Chrome &amp; Edge</a>
+            <a class="button primary" href="downloads/EchoLen-1.9.0.zip" download>Download for Chrome &amp; Edge</a>
             <a class="button secondary" href="downloads/Point-and-Read-Desktop.zip?v=1.9.0" download="EchoLen-Desktop-1.9.0.zip">Download for Windows</a>
           </div>
           <a class="setup-link" href="#install">Installation and update guide</a>
@@ -108,12 +108,17 @@
       <div class="install-grid">
         <article class="install-card" aria-labelledby="browser-heading">
           <h3 id="browser-heading">Browser extension</h3>
-          <a class="button primary" href="downloads/EchoLen-1.8.6.zip" download>Download EchoLen 1.8.6 ZIP</a>
+          <a class="button primary" href="downloads/EchoLen-1.9.0.zip" download>Download EchoLen 1.9.0 ZIP</a>
           <ol class="steps">
             <li>Extract the ZIP and open your browser’s Extensions page.</li>
             <li>Turn on <strong>Developer mode</strong>, choose <strong>Load unpacked</strong>, and select the extracted <code>EchoLen-extension</code> folder.</li>
             <li>Open EchoLen and choose <strong>Enable across tabs</strong> or <strong>Enable on this tab only</strong>. Allow website access when you want to read across tabs.</li>
           </ol>
+          <details class="guide-disclosure" id="elevenlabs">
+            <summary>Read with an ElevenLabs voice</summary>
+            <p>Open the extension menu, choose <strong>Settings → ElevenLabs voice</strong>, and enter your personal ElevenLabs API key in the extension. Choose <strong>Load my voices</strong> or enter a Voice ID. Select <strong>Enable for this session</strong>, then <strong>Preview voice</strong>.</p>
+            <p>The online voice reads text you select with a click or the arrow keys. It sends that text to ElevenLabs and uses your ElevenLabs credits. The browser forgets the key when it restarts. Recorded English controls also work offline.</p>
+          </details>
           <div class="browser-tools">
             <div class="browsers" role="group" aria-label="Choose your browser">
               <button class="browser-choice" type="button" data-browser="chrome" aria-pressed="true">Chrome</button>

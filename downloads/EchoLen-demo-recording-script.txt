@@ -1,0 +1,37 @@
+EchoLen | Alex's English demo recording script
+
+Read only the quoted words. Use a clear, conversational voice at a comfortable pace.
+Save each line as its own MP3, WAV or M4A, or leave two seconds between lines in a single take. For the local importer, use one clip per prompt, up to 1 MB each.
+
+1. bookmarkGuide.mp3
+When the first bookmark finishes speaking, or when you press H in the bookmarks bar.
+"Use Up or Down to choose a bookmark. Press Enter to open it."
+
+2. bookmarkOpened.mp3
+When you press Enter on a bookmark and its tab opens.
+"Bookmark opened."
+
+3. readerHelp.mp3
+When you press H on a regular page with click-to-read enabled.
+"Use the arrows to explore. Press R to hear that again, B for bookmarks, or Escape to exit."
+
+4. textField.mp3
+When you highlight a search box or text field and press Enter to type.
+"Text field ready. You can type now."
+
+5. documentHelp.mp3
+When you press H with the EchoLen reading guide focused in Google Docs.
+"Press Down for the next passage, Up to go back, or R to hear it again. Escape exits."
+
+6. reading.mp3
+When you choose Read visible text or press Alt+V on a regular page.
+"Reading the visible text."
+
+7. document.mp3
+When you choose Read document text or press Alt+V in Google Docs.
+"Reading the visible part of your document."
+
+8. noEnglish.mp3
+When you select Chinese-only text in English only (demo) mode.
+"This item has no English text."
+

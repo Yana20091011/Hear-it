@@ -1,37 +1,61 @@
-EchoLen | Alex's English demo recording script
+EchoLen | Alex’s English prompts
 
-Read only the quoted words. Use a clear, conversational voice at a comfortable pace.
-Save each line as its own MP3, WAV or M4A, or leave two seconds between lines in a single take. For the local importer, use one clip per prompt, up to 1 MB each.
+Read each line once. Leave two seconds of silence after each line.
+The first line begins with “EchoLen is on.”
 
-1. bookmarkGuide.mp3
-When the first bookmark finishes speaking, or when you press H in the bookmarks bar.
-"Use Up or Down to choose a bookmark. Press Enter to open it."
+EchoLen is on. Press Down Arrow for the next item, or Up Arrow to go back. Press Enter to open an item, or Escape to stop.
 
-2. bookmarkOpened.mp3
-When you press Enter on a bookmark and its tab opens.
-"Bookmark opened."
+EchoLen is on across tabs. Use the arrow keys to explore. Press Escape to stop.
 
-3. readerHelp.mp3
-When you press H on a regular page with click-to-read enabled.
-"Use the arrows to explore. Press R to hear that again, B for bookmarks, or Escape to exit."
+EchoLen is on in Google Docs. Click a line, or press Down Arrow to start reading. Press Up Arrow to go back.
 
-4. textField.mp3
-When you highlight a search box or text field and press Enter to type.
-"Text field ready. You can type now."
+Click to read is off.
 
-5. documentHelp.mp3
-When you press H with the EchoLen reading guide focused in Google Docs.
-"Press Down for the next passage, Up to go back, or R to hear it again. Escape exits."
+Opened.
 
-6. reading.mp3
-When you choose Read visible text or press Alt+V on a regular page.
-"Reading the visible text."
+Reading stopped.
 
-7. document.mp3
-When you choose Read document text or press Alt+V in Google Docs.
-"Reading the visible part of your document."
+No readable text found.
 
-8. noEnglish.mp3
-When you select Chinese-only text in English only (demo) mode.
-"This item has no English text."
+Unidentified image.
 
+Start of the visible text.
+
+End of the visible text. Scroll down to continue.
+
+Use Up or Down to choose a bookmark. Press Enter to open it.
+
+Bookmark opened.
+
+Use the arrows to explore. Press R to hear that again, B for bookmarks, or Escape to exit.
+
+Text field ready. You can type now.
+
+Press Down for the next passage, Up to go back, or R to hear it again. Escape exits.
+
+Reading the visible text.
+
+Reading the visible part of your document.
+
+This item has no English text.
+
+When the prompts play
+
+1. enabled.mp3 — Turn on click to read for a regular page.
+2. acrossTabs.mp3 — Turn on click to read across tabs from a regular page.
+3. documentEnabled.mp3 — Turn on click to read in Google Docs.
+4. disabled.mp3 — Turn click to read off.
+5. opened.mp3 — Open a supported link or control in click-to-read mode.
+6. stopped.mp3 — On a regular page, use the read-visible-text command again while it is reading.
+7. empty.mp3 — Ask EchoLen to read a view where it finds no text.
+8. unidentifiedImage.mp3 — Choose an image with no usable description or readable text.
+9. visibleStart.mp3 — In Google Docs, press Up at the first visible passage.
+10. visibleEnd.mp3 — In Google Docs, press Down at the last visible passage.
+11. bookmarkGuide.mp3 — When the first bookmark finishes speaking, or when you press H in the bookmarks bar.
+12. bookmarkOpened.mp3 — When you press Enter on a bookmark and its tab opens.
+13. readerHelp.mp3 — When you press H on a regular page with click-to-read enabled.
+14. textField.mp3 — When you highlight a search box or text field and press Enter to type.
+15. documentHelp.mp3 — When you press H with the EchoLen reading guide focused in Google Docs.
+16. reading.mp3 — When you choose Read visible text or press Alt+V on a regular page.
+17. document.mp3 — When you choose Read document text or press Alt+V in Google Docs.
+18. noEnglish.mp3 — When you select Chinese-only text in English only (demo) mode.

@@ -100,6 +100,7 @@ namespace EchoLen.Desktop
             if (info.ProcessId == Process.GetCurrentProcess().Id || info.IsPassword || info.IsOffscreen) return null;
             var rect = info.BoundingRectangle;
             if (rect.IsEmpty || rect.Width < 2 || rect.Height < 2) return null;
+            bool hasLine = false;
             string text = info.Name ?? "";
             object pattern;
             bool actionable = element.TryGetCurrentPattern(InvokePattern.Pattern, out pattern) ||
@@ -117,7 +118,7 @@ namespace EchoLen.Desktop
                         range.ExpandToEnclosingUnit(TextUnit.Line);
                         text = range.GetText(1800);
                         var bounds = range.GetBoundingRectangles();
-                        if (bounds.Length > 0 && bounds[0].Width > 0 && bounds[0].Height > 0) rect = bounds[0];
+                        if (bounds.Length > 0 && bounds[0].Width > 0 && bounds[0].Height > 0) { rect = bounds[0]; hasLine = true; }
                     }
                     catch (InvalidOperationException) { if (string.IsNullOrWhiteSpace(text)) text = document.DocumentRange.GetText(1800); }
                     catch (NotSupportedException) { if (string.IsNullOrWhiteSpace(text)) text = document.DocumentRange.GetText(1800); }
@@ -131,7 +132,7 @@ namespace EchoLen.Desktop
                 text = "Unidentified image.";
             text = Navigation.EnglishText(text, false);
             if (text.Length == 0) return null;
-            var id = string.Join(".", element.GetRuntimeId()) + (linePoint.HasValue ? ":line:" + Math.Round(rect.Y) : "");
+            var id = string.Join(".", element.GetRuntimeId()) + (hasLine ? ":line:" + Math.Round(rect.Y) : "");
             elements[id] = element;
             return new Target { Id = id, Text = text, X = rect.X, Y = rect.Y, Width = rect.Width, Height = rect.Height, Actionable = actionable };
         }

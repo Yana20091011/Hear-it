@@ -108,6 +108,78 @@ namespace EchoLen.Tests
             }
             finally { SetCursorPos(original.X, original.Y); }
         }
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string className, string title);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+        [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+
+        static async Task WaitForOutline(Process app, Native.Point point)
+        {
+            for (int i = 0; i < 300; i++)
+            {
+                var handle = FindWindow(null, "EchoLen reading outline");
+                Native.GetWindowThreadProcessId(handle, out var pid);
+                if (pid == app.Id && IsWindowVisible(handle) && Native.GetWindowRect(handle, out var rect) &&
+                    rect.Left <= point.X && point.X < rect.Right && rect.Top <= point.Y && point.Y < rect.Bottom) return;
+                await Task.Delay(100);
+            }
+            throw new Exception("Expected a visible reading outline at the fixture control.");
+        }
+        static async Task NativeMouseChecks(EchoLen.Desktop.Automation reader, IntPtr window)
+        {
+            var exe = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "EchoLen-Desktop.exe");
+            Native.GetCursorPos(out var original);
+            using (var app = Process.Start(new ProcessStartInfo(exe, "--background") { UseShellExecute = false }))
+            {
+                try
+                {
+                    app.WaitForInputIdle(10000);
+                    var items = await reader.Snapshot(window);
+                    var beta = items.First(t => t.Text == "Option Beta");
+                    var field = items.First(t => t.Text == "Type here");
+                    var radioPoint = new Native.Point { X = (int)beta.X + 8, Y = (int)beta.Cy };
+                    Native.SetForegroundWindow(window);
+                    SetCursorPos(radioPoint.X + 50, radioPoint.Y + 40);
+                    await Task.Delay(650);
+                    SetCursorPos(radioPoint.X, radioPoint.Y);
+                    await WaitForOutline(app, radioPoint);
+                    mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+                    mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+                    await Task.Delay(200);
+                    bool clicked = await reader.Run(() =>
+                    {
+                        var radio = AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,
+                            new PropertyCondition(AutomationElement.NameProperty, "Option Beta"));
+                        return ((SelectionItemPattern)radio.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected;
+                    });
+                    Check(clicked, "Native mouse click through the actual EchoLen outline selects the other radio");
+
+                    var start = new Native.Point { X = (int)field.X + 5, Y = (int)field.Cy };
+                    SetCursorPos(start.X, start.Y);
+                    await WaitForOutline(app, start);
+                    mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+                    try
+                    {
+                        for (int step = 1; step <= 10; step++)
+                        { SetCursorPos(start.X + step * 7, start.Y); await Task.Delay(35); }
+                    }
+                    finally { mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+                    await Task.Delay(300);
+                    string selection = await reader.Run(() =>
+                    {
+                        var fieldElement = AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,
+                            new PropertyCondition(AutomationElement.NameProperty, "Type here"));
+                        var pattern = (TextPattern)fieldElement.GetCurrentPattern(TextPattern.Pattern);
+                        return string.Concat(pattern.GetSelection().Select(range => range.GetText(-1)));
+                    });
+                    Check(selection.Contains("here"), "Native mouse drag through the reading outline selects editable text");
+                }
+                finally
+                {
+                    if (!app.HasExited) { app.Kill(); app.WaitForExit(3000); }
+                    SetCursorPos(original.X, original.Y);
+                }
+            }
+        }
         static async Task AutomationChecks()
         {
             using (var fixture = Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location, "--fixture") { UseShellExecute = false }))
@@ -142,6 +214,7 @@ namespace EchoLen.Tests
                     var changed = await reader.Snapshot(window);
                     Check(changed.Any(t => t.Text == "Sample opened"), "Button visibly performed its action");
                     await PointingChecks(reader, window);
+                    await NativeMouseChecks(reader, window);
                 }
                 finally { if (!fixture.HasExited) { fixture.Kill(); fixture.WaitForExit(3000); } }
             }

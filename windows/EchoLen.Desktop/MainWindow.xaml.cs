@@ -35,7 +35,7 @@ namespace EchoLen.Desktop
         Native.Point lastPoint;
         Native.Point? selectedAt;
         DateTime movedAt = DateTime.UtcNow;
-        bool hover = true, navigating, initialized, closing, querying, pointRead, holdHover;
+        bool hover = true, navigating, initialized, closing, querying, pointRead, holdHover, mouseWasDown;
         bool speechActive;
         bool speaking
         {
@@ -133,8 +133,10 @@ namespace EchoLen.Desktop
             }
             Native.Point point; if (!Native.GetCursorPos(out point)) return;
             bool dragging = Native.MouseButtonDown();
+            bool released = mouseWasDown && !dragging;
+            mouseWasDown = dragging;
             bool moved = !Native.SameSpot(lastPoint, point);
-            if (moved || dragging)
+            if (moved || dragging || released)
             {
                 lastPoint = point; movedAt = DateTime.UtcNow; pointRead = false; holdHover = dragging;
                 if (selectedAt.HasValue)
@@ -187,13 +189,20 @@ namespace EchoLen.Desktop
                 if (!selectedAt.HasValue) selected = null;
             }
             // A stationary pointer must not take back a keyboard or voice selection.
-            holdHover = true; selectedAt = null;
+            holdHover = true;
             long version = generation; querying = true;
             try
             {
                 items = await WithTimeout(automation.Snapshot(targetWindow));
                 if (version != generation || !navigating) return;
-                var origin = items.FirstOrDefault(t => t.Id == selected?.Id) ?? selected;
+                var origin = items.FirstOrDefault(t => t.Id == selected?.Id);
+                if (origin == null && selectedAt.HasValue)
+                {
+                    // Line targets and child labels can have a different ID than the snapshot item.
+                    var point = selectedAt.Value;
+                    origin = items.Where(t => t.X <= point.X && point.X < t.Right && t.Y <= point.Y && point.Y < t.Bottom)
+                        .OrderBy(t => t.Width * t.Height).FirstOrDefault();
+                }
                 var next = Navigation.Next(items, origin, direction);
                 if (next == null)
                 {
@@ -201,7 +210,7 @@ namespace EchoLen.Desktop
                     else { System.Media.SystemSounds.Beep.Play(); StatusText.Text = "No further item in that direction. Try another arrow, Tab, or scroll."; }
                     return;
                 }
-                selected = next; outline.Mark(next); ReadSelected(false); RefreshStatus();
+                selectedAt = null; selected = next; outline.Mark(next); ReadSelected(false); RefreshStatus();
             }
             catch (Exception error) { StatusText.Text = ReadableError(error); }
             finally { querying = false; }

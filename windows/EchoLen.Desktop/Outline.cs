@@ -11,7 +11,7 @@ namespace EchoLen.Desktop
         IntPtr handle;
         public Outline()
         {
-            AllowsTransparency = true; WindowStyle = WindowStyle.None;
+            Title = "EchoLen reading outline"; AllowsTransparency = true; WindowStyle = WindowStyle.None;
             Background = Brushes.Transparent; ShowInTaskbar = false; ShowActivated = false;
             ResizeMode = ResizeMode.NoResize; Topmost = true; IsHitTestVisible = false;
             Content = new System.Windows.Controls.Border { BorderBrush = new SolidColorBrush(Color.FromRgb(111, 222, 244)), BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(4) };

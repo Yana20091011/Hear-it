@@ -26,6 +26,8 @@ namespace EchoLen.Tests
         {
             Check(KeyboardPolicy.Capture(0x76, false, false, false, false), "F7 can enable microphone without reader navigation");
             Check(!KeyboardPolicy.Capture(0x76, true, false, true, false), "Modified F7 remains available to Windows");
+            Check(KeyboardPolicy.Capture(0x1b, false, false, false, false, true), "Escape can turn off a voice-only session");
+            Check(!KeyboardPolicy.Capture(0x28, false, false, false, false, true), "Microphone alone does not intercept ordinary arrows");
             Check(VoiceCommands.Parse("EchoLen next", .95f, false, false) == "next", "Wake phrase routes next command");
             Check(VoiceCommands.Parse("echo len previous", .95f, false, false) == "previous", "Spaced wake phrase is recognized");
             Check(VoiceCommands.Parse("next", .95f, false, false) == null, "Ordinary conversation cannot navigate without wake phrase");

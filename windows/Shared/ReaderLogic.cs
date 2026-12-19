@@ -7,11 +7,11 @@ namespace EchoLen.Logic
 {
     public static class KeyboardPolicy
     {
-        public static bool Capture(int key, bool modified, bool ownWindow, bool navigating, bool hover)
+        public static bool Capture(int key, bool modified, bool ownWindow, bool navigating, bool hover, bool voiceEnabled = false)
         {
             if (modified) return false;
             if (key >= 0x75 && key <= 0x79) return true;
-            if (key == 0x1b) return hover || navigating;
+            if (key == 0x1b) return hover || navigating || voiceEnabled;
             if (ownWindow) return false;
             return navigating && (key >= 0x25 && key <= 0x28 || key == 0x0d);
         }

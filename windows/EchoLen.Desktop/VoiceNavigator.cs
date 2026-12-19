@@ -90,7 +90,7 @@ namespace EchoLen.Desktop
                         ui.BeginInvoke(new Action(() =>
                         {
                             if (disposed || !enabled || epoch != version) return;
-                            if ((DateTime.UtcNow - lastCommand).TotalMilliseconds < 650) return;
+                            if (!phrase.EndsWith(" stop", StringComparison.OrdinalIgnoreCase) && (DateTime.UtcNow - lastCommand).TotalMilliseconds < 650) return;
                             lastCommand = DateTime.UtcNow;
                             Command?.Invoke(phrase, confidence, overlapped);
                         }));

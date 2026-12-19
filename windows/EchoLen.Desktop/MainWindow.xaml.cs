@@ -103,7 +103,7 @@ namespace EchoLen.Desktop
         }
         bool CaptureKey(int key)
         {
-            return KeyboardPolicy.Capture(key, false, Native.OwnWindow(Native.GetForegroundWindow()), navigating, hover);
+            return KeyboardPolicy.Capture(key, false, Native.OwnWindow(Native.GetForegroundWindow()), navigating, hover, voiceNavigator?.Enabled == true);
         }
         void HandleKey(int key)
         {

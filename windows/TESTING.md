@@ -5,6 +5,8 @@ navigation and reading-history checks, then drives a separate WPF fixture
 through the same UI Automation implementation used by the app. Fixture checks
 verify a radio's actual selected state, editable-field handoff, password
 exclusion and a button's observable action. Packaging runs only after success.
+The actual desktop executable is also started, paused, resumed and quit through
+its panel to catch startup and shutdown failures.
 
 These checks do not establish compatibility with Google Forms, Google Docs,
 Google Classroom, Windows Explorer, taskbar, or any particular user's apps.

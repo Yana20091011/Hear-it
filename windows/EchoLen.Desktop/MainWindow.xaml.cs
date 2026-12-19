@@ -112,7 +112,7 @@ namespace EchoLen.Desktop
             }
             Native.Point point; if (!Native.GetCursorPos(out point)) return;
             if (Math.Abs(point.X - lastPoint.X) > 5 || Math.Abs(point.Y - lastPoint.Y) > 5)
-            { lastPoint = point; movedAt = DateTime.UtcNow; pointRead = false; holdHover = false; if (readingPassage) StopAudio(); }
+            { lastPoint = point; movedAt = DateTime.UtcNow; pointRead = false; holdHover = false; if (readingPassage && !navigating) StopAudio(); }
             if (!hover || navigating || querying || pointRead || holdHover || speaking || (DateTime.UtcNow - movedAt).TotalMilliseconds < 600) return;
             pointRead = true; querying = true;
             long version = generation;

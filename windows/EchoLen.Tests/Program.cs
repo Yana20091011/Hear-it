@@ -19,7 +19,7 @@ namespace EchoLen.Tests
         [STAThread] static int Main(string[] args)
         {
             if (args.Contains("--fixture")) { Fixture(); return 0; }
-            try { Logic(); AutomationChecks().GetAwaiter().GetResult(); Console.WriteLine(passed + " checks passed."); return 0; }
+            try { Logic(); AutomationChecks().GetAwaiter().GetResult(); AppChecks().GetAwaiter().GetResult(); Console.WriteLine(passed + " checks passed."); return 0; }
             catch (Exception error) { Console.Error.WriteLine(error); return 1; }
         }
         static void Logic()
@@ -64,7 +64,7 @@ namespace EchoLen.Tests
         static async Task AutomationChecks()
         {
             using (var fixture = Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location, "--fixture") { UseShellExecute = false }))
-            using (var reader = new Automation())
+            using (var reader = new EchoLen.Desktop.Automation())
             {
                 try
                 {
@@ -96,6 +96,35 @@ namespace EchoLen.Tests
                     Check(changed.Any(t => t.Text == "Sample opened"), "Button visibly performed its action");
                 }
                 finally { if (!fixture.HasExited) { fixture.Kill(); fixture.WaitForExit(3000); } }
+            }
+        }
+        static async Task AppChecks()
+        {
+            var executable = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "EchoLen-Desktop.exe");
+            using (var process = Process.Start(new ProcessStartInfo(executable) { UseShellExecute = false }))
+            using (var reader = new EchoLen.Desktop.Automation())
+            {
+                try
+                {
+                    for (int i = 0; i < 100; i++) { process.Refresh(); if (process.MainWindowHandle != IntPtr.Zero) break; await Task.Delay(100); }
+                    process.Refresh(); var handle = process.MainWindowHandle;
+                    Check(handle != IntPtr.Zero && !process.HasExited, "Actual desktop app starts with a visible panel");
+                    await Task.Delay(1000);
+                    var controls = await reader.Snapshot(handle);
+                    var pause = controls.First(t => t.Text == "Pause pointing");
+                    Check((await reader.Activate(pause)).Success, "Actual app pause button invokes without blocking UI");
+                    await Task.Delay(200);
+                    controls = await reader.Snapshot(handle);
+                    Check(controls.Any(t => t.Text == "Start pointing"), "Pointing pause changes the visible control");
+                    Check((await reader.Activate(controls.First(t => t.Text == "Start pointing"))).Success, "Pointing resumes from the actual panel");
+                    await Task.Delay(200);
+                    controls = await reader.Snapshot(handle);
+                    var quit = controls.First(t => t.Text == "Quit EchoLen");
+                    // Invoke may close its provider before returning; process exit is the assertion.
+                    try { await reader.Activate(quit); } catch (ElementNotAvailableException) { }
+                    Check(process.WaitForExit(5000), "Quit closes actual desktop app and releases hooks");
+                }
+                finally { if (!process.HasExited) { process.Kill(); process.WaitForExit(3000); } }
             }
         }
         static void Fixture()

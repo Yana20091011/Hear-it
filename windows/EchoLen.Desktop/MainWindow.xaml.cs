@@ -33,6 +33,7 @@ namespace EchoLen.Desktop
         List<VoiceChoice> voices = new List<VoiceChoice>();
         IntPtr targetWindow, lastExternalWindow;
         Native.Point lastPoint;
+        Native.Point? selectedAt;
         DateTime movedAt = DateTime.UtcNow;
         bool hover = true, navigating, initialized, closing, querying, pointRead, holdHover;
         bool speechActive;
@@ -127,23 +128,38 @@ namespace EchoLen.Desktop
             if (active != IntPtr.Zero && !Native.OwnWindow(active))
             {
                 lastExternalWindow = active;
-                if (navigating && targetWindow != active)
+                if (navigating && !selectedAt.HasValue && targetWindow != active)
                 { generation++; targetWindow = active; selected = null; items.Clear(); outline.Hide(); StopAudio(); }
             }
             Native.Point point; if (!Native.GetCursorPos(out point)) return;
-            if (Math.Abs(point.X - lastPoint.X) > 5 || Math.Abs(point.Y - lastPoint.Y) > 5)
-            { lastPoint = point; movedAt = DateTime.UtcNow; pointRead = false; holdHover = false; if (readingPassage && !navigating) StopAudio(); }
-            if (!hover || navigating || querying || pointRead || holdHover || speaking || (DateTime.UtcNow - movedAt).TotalMilliseconds < 600) return;
+            bool dragging = Native.MouseButtonDown();
+            bool moved = !Native.SameSpot(lastPoint, point);
+            if (moved || dragging)
+            {
+                lastPoint = point; movedAt = DateTime.UtcNow; pointRead = false; holdHover = dragging;
+                if (selectedAt.HasValue)
+                {
+                    selected = null; selectedAt = null; outline.Hide();
+                    if (readingPassage) StopAudio();
+                }
+            }
+            if (!hover || dragging || querying || pointRead || holdHover || (speaking && !readingPassage) ||
+                (DateTime.UtcNow - movedAt).TotalMilliseconds < 600) return;
             pointRead = true; querying = true;
             long version = generation;
             outline.Hide();
             try
             {
                 var target = await WithTimeout(automation.AtPoint(point, settings.OneLine));
-                Native.Point now; Native.GetCursorPos(out now);
-                if (version != generation || navigating || !hover || Math.Abs(now.X - point.X) > 5 || Math.Abs(now.Y - point.Y) > 5) return;
-                if (target == null) return;
-                selected = target; outline.Mark(target); ReadSelected(false);
+                if (version != generation || !hover || holdHover || Native.MouseButtonDown() ||
+                    !Native.GetCursorPos(out var now) || !Native.SameSpot(now, point)) return;
+                if (target == null)
+                {
+                    selected = null; selectedAt = null;
+                    return;
+                }
+                selected = target; selectedAt = point;
+                outline.Mark(target); ReadSelected(false);
             }
             catch (Exception error) { StatusText.Text = ReadableError(error); }
             finally { querying = false; }
@@ -165,7 +181,13 @@ namespace EchoLen.Desktop
             if (querying) { System.Media.SystemSounds.Beep.Play(); return; }
             var active = Native.GetForegroundWindow();
             if (Native.OwnWindow(active)) return;
-            if (targetWindow != active) { generation++; targetWindow = active; selected = null; }
+            if (targetWindow != active)
+            {
+                generation++; targetWindow = active;
+                if (!selectedAt.HasValue) selected = null;
+            }
+            // A stationary pointer must not take back a keyboard or voice selection.
+            holdHover = true; selectedAt = null;
             long version = generation; querying = true;
             try
             {
@@ -208,18 +230,25 @@ namespace EchoLen.Desktop
         }
         async void ActivateSelected()
         {
-            if (selected == null) { Say("Use an arrow key to select an item first."); return; }
+            if (selected == null) { Say("Point and pause on an item, or choose one with the arrow keys."); return; }
             if (querying) { System.Media.SystemSounds.Beep.Play(); return; }
-            if (Native.GetForegroundWindow() != targetWindow) { selected = null; Say("The window changed. Select the item again."); return; }
+            var point = selectedAt;
+            if (!point.HasValue && Native.GetForegroundWindow() != targetWindow) { selected = null; Say("The window changed. Select the item again."); return; }
             querying = true; long version = generation;
             StopAudio();
             try
             {
-                var result = await WithTimeout(automation.Activate(selected));
+                Activation result;
+                if (point.HasValue)
+                {
+                    outline.Hide();
+                    result = await WithTimeout(automation.ActivatePointed(selected, point.Value, settings.OneLine));
+                }
+                else result = await WithTimeout(automation.Activate(selected));
                 if (version != generation) return;
                 if (result.Success)
                 {
-                    outline.Hide(); selected = null; items.Clear();
+                    outline.Hide(); selected = null; selectedAt = null; items.Clear();
                     if (result.Typing)
                     {
                         navigating = false; hover = false; generation++; history.Clear();
@@ -261,13 +290,13 @@ namespace EchoLen.Desktop
         void Pause(bool disableMicrophone = true)
         {
             if (disableMicrophone) voiceNavigator?.Disable();
-            generation++; navigating = hover = false; selected = null; items.Clear();
+            generation++; navigating = hover = false; selected = null; selectedAt = null; items.Clear();
             history.Clear(); StopAudio(); outline.Hide(); RefreshStatus();
             Say("Reader paused.");
         }
         void ToggleHover(object sender, RoutedEventArgs e)
         {
-            generation++; hover = !hover; navigating = false; selected = null;
+            generation++; hover = !hover; navigating = false; selected = null; selectedAt = null;
             history.Clear(); StopAudio(); outline.Hide(); pointRead = false; holdHover = true; RefreshStatus();
             Say(hover ? "Point to read is on. Move the pointer and pause to hear an item. Clicks work normally." : "Point to read is off.");
         }
@@ -276,9 +305,11 @@ namespace EchoLen.Desktop
             if (navigating) { Pause(); return; }
             StartKeyboard(true);
         }
-        void StartKeyboard(bool announce)
+        void StartKeyboard(bool announce, bool keepPointedItem = false)
         {
-            generation++; navigating = true; hover = false; selected = null; items.Clear();
+            generation++; navigating = true; holdHover = true;
+            if (!keepPointedItem || !selectedAt.HasValue) { selected = null; selectedAt = null; }
+            items.Clear();
             history.Clear(); outline.Hide();
             var active = Native.GetForegroundWindow();
             targetWindow = Native.OwnWindow(active) ? lastExternalWindow : active;
@@ -297,7 +328,9 @@ namespace EchoLen.Desktop
             if (voiceNavigator.Enabled) { voiceNavigator.Disable(); Say("Voice navigation off."); }
             else
             {
-                hover = false; pointRead = false; outline.Hide(); RefreshStatus();
+                // The microphone can operate alongside pointing. Keep the current target for "open".
+                if (!hover && !navigating) { hover = true; pointRead = false; }
+                RefreshStatus();
                 voiceNavigator.Enable();
                 Say("Starting voice navigation.");
             }
@@ -316,10 +349,10 @@ namespace EchoLen.Desktop
                 case "settings": ShowPanel(); break;
                 case "help": Say("Say the app name followed by next, previous, left, right, open, repeat, stop, pause, settings or voice off. While reading, stop first, then give the next command. Escape turns the microphone off."); break;
                 case "repeat": Repeat(null, null); break;
-                case "open": if (navigating) ActivateSelected(); else Say("Choose an item first. Say the app name followed by next."); break;
+                case "open": ActivateSelected(); break;
                 case "start": StartKeyboard(false); Move("Down"); break;
                 default:
-                    if (!navigating) StartKeyboard(false);
+                    if (!navigating) StartKeyboard(false, true);
                     else if (Native.OwnWindow(Native.GetForegroundWindow())) { Hide(); if (targetWindow != IntPtr.Zero) Native.SetForegroundWindow(targetWindow); }
                     Move(command == "previous" ? "Up" : command == "left" ? "Left" : command == "right" ? "Right" : "Down");
                     break;

@@ -22,6 +22,8 @@ namespace EchoLen.Desktop
         [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr hook);
         [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr message, IntPtr data);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
+        public static bool MouseButtonDown() => (GetAsyncKeyState(1) & 0x8000) != 0 || (GetAsyncKeyState(2) & 0x8000) != 0;
+        public static bool SameSpot(Point a, Point b) => Math.Abs(a.X - b.X) <= 5 && Math.Abs(a.Y - b.Y) <= 5;
         public static bool OwnWindow(IntPtr window)
         {
             uint pid; GetWindowThreadProcessId(window, out pid);

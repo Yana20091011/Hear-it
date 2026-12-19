@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -77,6 +78,36 @@ namespace EchoLen.Tests
             Check(history.Begin("old") != 0, "Stale completion cannot mark another reading heard");
             history.Clear(); Check(history.Begin("item:hello") != 0, "Exit clears reading history");
         }
+        [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+
+        static async Task PointingChecks(EchoLen.Desktop.Automation reader, IntPtr window)
+        {
+            Native.GetCursorPos(out var original);
+            try
+            {
+                var targets = await reader.Snapshot(window);
+                var beta = targets.First(t => t.Text == "Option Beta");
+                var alpha = targets.First(t => t.Text == "Option Alpha");
+                // The left edge hits the radio itself even when the text has a separate provider.
+                var point = new Native.Point { X = (int)alpha.X + 8, Y = (int)alpha.Cy };
+                Check(SetCursorPos(point.X, point.Y), "Windows test desktop accepts pointer input");
+                var pointed = await reader.AtPoint(point, true);
+                Check(pointed?.Text == "Option Alpha", "Point and pause resolves the radio at the cursor");
+                Check((await reader.ActivatePointed(pointed, point, true)).Success, "Open activates the pointed option without arrow navigation");
+                var selected = await reader.Run(() =>
+                {
+                    var root = AutomationElement.FromHandle(window);
+                    var radio = root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, "Option Alpha"));
+                    return ((SelectionItemPattern)radio.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected;
+                });
+                Check(selected, "Mouse-targeted activation actually selects Option Alpha");
+                SetCursorPos((int)beta.X + 8, (int)beta.Cy);
+                Check(!(await reader.ActivatePointed(pointed, point, true)).Success, "Moving to another option invalidates the old mouse target");
+                var changedPoint = new Native.Point { X = (int)beta.X + 8, Y = (int)beta.Cy };
+                Check(!(await reader.ActivatePointed(pointed, changedPoint, true)).Success, "Open rejects a different control under the same reported point");
+            }
+            finally { SetCursorPos(original.X, original.Y); }
+        }
         static async Task AutomationChecks()
         {
             using (var fixture = Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location, "--fixture") { UseShellExecute = false }))
@@ -110,6 +141,7 @@ namespace EchoLen.Tests
                     await Task.Delay(200);
                     var changed = await reader.Snapshot(window);
                     Check(changed.Any(t => t.Text == "Sample opened"), "Button visibly performed its action");
+                    await PointingChecks(reader, window);
                 }
                 finally { if (!fixture.HasExited) { fixture.Kill(); fixture.WaitForExit(3000); } }
             }

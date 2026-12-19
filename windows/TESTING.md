@@ -5,6 +5,8 @@ navigation and reading-history checks, then drives a separate WPF fixture
 through the same UI Automation implementation used by the app. Fixture checks
 verify a radio's actual selected state, editable-field handoff, password
 exclusion and a button's observable action. Packaging runs only after success.
+Pointer checks move the Windows cursor over two fixture options, verify the
+option under the cursor is selected and reject stale targets after movement.
 The actual desktop executable is also started, paused, resumed and quit through
 its panel to catch startup and shutdown failures.
 

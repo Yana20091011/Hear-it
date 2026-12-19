@@ -1,4 +1,4 @@
-EchoLen Desktop 2.1.0 — Windows preview
+EchoLen Desktop 2.1.1 — Windows preview
 
 1. Extract the whole ZIP to a permanent folder. Open EchoLen-Desktop.exe.
    Windows 10/11 x64 and .NET Framework 4.8 are required. No administrator
@@ -58,6 +58,10 @@ Voice navigation (English commands, local recognition)
   The panel always shows the microphone state. F7 or Esc turns it off.
 - Say EchoLen next, previous, left, right, open, repeat, start, stop, pause,
   settings, voice off, or help. Next/previous can start reading navigation.
+- F7 keeps pointing available. Point to a button or option and pause until
+  its name is read. Leave the pointer there, wait a moment after speech ends,
+  then say "EchoLen open". You can switch between pointing and directional
+  navigation. A stationary pointer leaves the last arrow selection in place.
 - During output, only EchoLen stop is accepted. Stop, wait a moment, then
   say the next command. Other phrases overlapping output are rejected so
   spoken page content cannot open controls. A matching stop phrase in content

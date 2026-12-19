@@ -45,9 +45,14 @@ namespace EchoLen.Desktop
         public Task<Target> AtPoint(Native.Point point, bool oneLine) => Run(() =>
         {
             elements.Clear();
-            var element = AutomationElement.FromPoint(new Point(point.X, point.Y));
-            return Read(element, oneLine ? (Point?)new Point(point.X, point.Y) : null);
+            return ReadPoint(point, oneLine);
         });
+        Target ReadPoint(Native.Point point, bool oneLine)
+        {
+            var location = new Point(point.X, point.Y);
+            var element = AutomationElement.FromPoint(location);
+            return Read(element, oneLine ? (Point?)location : null);
+        }
         public Task<List<Target>> Snapshot(IntPtr window) => Run(() =>
         {
             elements.Clear();
@@ -130,10 +135,22 @@ namespace EchoLen.Desktop
             elements[id] = element;
             return new Target { Id = id, Text = text, X = rect.X, Y = rect.Y, Width = rect.Width, Height = rect.Height, Actionable = actionable };
         }
-        public Task<Activation> Activate(Target target) => Run(() =>
+        public Task<Activation> Activate(Target target) => Run(() => ActivateCurrent(target));
+
+        public Task<Activation> ActivatePointed(Target expected, Native.Point point, bool oneLine) => Run(() =>
+        {
+            if (!Native.GetCursorPos(out var now) || !Native.SameSpot(now, point) || Native.MouseButtonDown())
+                return new Activation { Message = "The pointer moved. Point and pause on the item again." };
+            var current = ReadPoint(now, oneLine);
+            if (current == null || current.Id != expected.Id || current.Text != expected.Text)
+                return new Activation { Message = "The item under the pointer changed. Point and pause again." };
+            return ActivateCurrent(current);
+        });
+
+        Activation ActivateCurrent(Target target)
         {
             AutomationElement element;
-            if (target == null || !elements.TryGetValue(target.Id, out element)) return new Activation { Message = "Choose an item with the arrow keys first." };
+            if (target == null || !elements.TryGetValue(target.Id, out element)) return new Activation { Message = "Point to an item or choose one with the arrow keys first." };
             var currentName = Navigation.EnglishText(element.Current.Name, false);
             if (target.Actionable && currentName.Length > 0 && currentName != target.Text && !target.Id.Contains(":line:"))
                 return new Activation { Message = "The item changed. Select it again before activating." };
@@ -162,7 +179,7 @@ namespace EchoLen.Desktop
                 { ((SelectionItemPattern)pattern).Select(); return new Activation { Success = true, Message = "Selected." }; }
             }
             return new Activation { Message = "This text has no available action." };
-        });
+        }
         public void Dispose() { disposed = true; requests.CompleteAdding(); }
     }
 }

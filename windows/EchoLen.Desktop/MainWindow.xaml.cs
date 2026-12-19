@@ -84,10 +84,7 @@ namespace EchoLen.Desktop
         }
         bool CaptureKey(int key)
         {
-            if (key == 0x75 || key == 0x77 || key == 0x78 || key == 0x79) return true; // F6, F8, F9, F10.
-            if (key == 0x1b) return hover || navigating;
-            if (Native.OwnWindow(Native.GetForegroundWindow())) return false; // Settings retain normal keyboard controls.
-            return navigating && (key >= 0x25 && key <= 0x28 || key == 0x0d);
+            return KeyboardPolicy.Capture(key, false, Native.OwnWindow(Native.GetForegroundWindow()), navigating, hover);
         }
         void HandleKey(int key)
         {

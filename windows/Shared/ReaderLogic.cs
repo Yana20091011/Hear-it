@@ -5,6 +5,18 @@ using System.Text.RegularExpressions;
 
 namespace EchoLen.Logic
 {
+    public static class KeyboardPolicy
+    {
+        public static bool Capture(int key, bool modified, bool ownWindow, bool navigating, bool hover)
+        {
+            if (modified) return false;
+            if (key == 0x75 || key == 0x77 || key == 0x78 || key == 0x79) return true;
+            if (key == 0x1b) return hover || navigating;
+            if (ownWindow) return false;
+            return navigating && (key >= 0x25 && key <= 0x28 || key == 0x0d);
+        }
+    }
+
     public sealed class Target
     {
         public string Id, Text;

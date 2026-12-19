@@ -24,6 +24,14 @@ namespace EchoLen.Tests
         }
         static void Logic()
         {
+            Check(!KeyboardPolicy.Capture(0x28, false, false, false, true), "Hover mode leaves ordinary arrows alone");
+            Check(!KeyboardPolicy.Capture(0x28, true, false, true, false), "Modified arrows pass through unchanged");
+            Check(!KeyboardPolicy.Capture(0x2c, false, false, true, false), "Print Screen is never intercepted");
+            Check(!KeyboardPolicy.Capture(0x09, true, false, true, false), "Alt Tab passes through");
+            Check(!KeyboardPolicy.Capture(0x0d, false, false, false, false), "Enter restored after leaving keyboard mode");
+            Check(KeyboardPolicy.Capture(0x28, false, false, true, false), "Unmodified reader arrow is handled");
+            Check(!KeyboardPolicy.Capture(0x28, false, true, true, false), "Settings widgets keep their own arrows");
+            Check(KeyboardPolicy.Capture(0x1b, false, true, false, true), "Escape can pause pointing even from settings");
             var a = Item("a", 280, 50);
             var b = Item("b", 300, 120);
             var side = Item("side", 0, 85);

@@ -1,6 +1,6 @@
 using System;
 using System.IO;
-using System.Web.Script.Serialization;
+using System.Runtime.Serialization.Json;
 using Microsoft.Win32;
 
 namespace EchoLen.Desktop
@@ -16,13 +16,13 @@ namespace EchoLen.Desktop
         static string PathName => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EchoLen", "desktop-settings.json");
         public static Settings Load()
         {
-            try { return new JavaScriptSerializer().Deserialize<Settings>(File.ReadAllText(PathName)) ?? new Settings(); }
+            try { using (var file = File.OpenRead(PathName)) return (Settings)new DataContractJsonSerializer(typeof(Settings)).ReadObject(file) ?? new Settings(); }
             catch { return new Settings(); }
         }
         public void Save()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(PathName));
-            File.WriteAllText(PathName, new JavaScriptSerializer().Serialize(this));
+            using (var file = File.Create(PathName)) new DataContractJsonSerializer(typeof(Settings)).WriteObject(file, this);
         }
         public static bool AutoStart
         {

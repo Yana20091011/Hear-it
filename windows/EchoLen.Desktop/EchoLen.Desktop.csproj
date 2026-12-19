@@ -17,7 +17,7 @@
     <Reference Include="UIAutomationClient" />
     <Reference Include="UIAutomationTypes" />
     <Reference Include="System.Speech" />
-    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Runtime.Serialization" />
     <Compile Include="../Shared/ReaderLogic.cs" Link="ReaderLogic.cs" />
     <Content Include="audio/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

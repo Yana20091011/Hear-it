@@ -17,7 +17,8 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - name: Build Windows app and regression checks
-        run: dotnet build windows/EchoLen.Tests/EchoLen.Tests.csproj -c Release
+        working-directory: windows
+        run: dotnet build EchoLen.Tests/EchoLen.Tests.csproj -c Release
       - name: Run navigation, completion history and native UI Automation checks
         shell: pwsh
         run: |

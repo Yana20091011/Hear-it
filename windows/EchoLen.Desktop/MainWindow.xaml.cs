@@ -145,7 +145,7 @@ namespace EchoLen.Desktop
                     if (readingPassage) StopAudio();
                 }
             }
-            if (!hover || dragging || querying || pointRead || holdHover || (speaking && !readingPassage) ||
+            if (!hover || dragging || querying || pointRead || holdHover ||
                 (DateTime.UtcNow - movedAt).TotalMilliseconds < 600) return;
             pointRead = true; querying = true;
             long version = generation;

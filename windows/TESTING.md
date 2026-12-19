@@ -8,7 +8,7 @@ exclusion and a button's observable action. Packaging runs only after success.
 Pointer checks move the Windows cursor over two fixture options, verify the
 option under the cursor is selected and reject stale targets after movement.
 The actual reader highlights two fixture controls. Windows mouse input clicks
-a radio through its outline and drags across an edit box. The checks inspect
+a radio, double-clicks a file-like list item and drags across an edit box with the highlight visible. The checks inspect
 the resulting selected option and text range. The actual desktop executable is also started, paused, resumed and quit through
 its panel to catch startup and shutdown failures.
 

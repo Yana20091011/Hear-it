@@ -122,20 +122,34 @@ namespace EchoLen.Tests
                     rect.Left <= point.X && point.X < rect.Right && rect.Top <= point.Y && point.Y < rect.Bottom) return;
                 await Task.Delay(100);
             }
-            throw new Exception("Expected a visible reading outline at the fixture control.");
+            var last = FindWindow(null, "EchoLen reading outline");
+            Native.GetWindowRect(last, out var bounds);
+            Native.GetCursorPos(out var cursor);
+            var hit = AutomationElement.FromPoint(new Point(cursor.X, cursor.Y));
+            throw new Exception($"Reading outline at {point.X},{point.Y} missing. Cursor {cursor.X},{cursor.Y} hit {hit?.Current.Name}; outline {last} visible {IsWindowVisible(last)} bounds {bounds.Left},{bounds.Top},{bounds.Right},{bounds.Bottom}; app exited {app.HasExited}.");
         }
         static async Task NativeMouseChecks(EchoLen.Desktop.Automation reader, IntPtr window)
         {
             var exe = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "EchoLen-Desktop.exe");
             Native.GetCursorPos(out var original);
-            using (var app = Process.Start(new ProcessStartInfo(exe, "--background") { UseShellExecute = false }))
+            using (var app = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false }))
             {
                 try
                 {
-                    app.WaitForInputIdle(10000);
+                    for (int i = 0; i < 100; i++) { app.Refresh(); if (app.MainWindowHandle != IntPtr.Zero) break; await Task.Delay(100); }
+                    var panelHandle = app.MainWindowHandle;
+                    if (panelHandle == IntPtr.Zero) throw new Exception("Reader settings did not appear.");
+                    // Wait for UI initialization, hide the panel as a user would, then move the pointer.
+                    await Task.Delay(700);
+                    var panel = await reader.Snapshot(panelHandle);
+                    if (!(await reader.Activate(panel.First(t => t.Text == "Hide to tray"))).Success)
+                        throw new Exception("Could not hide the reader settings.");
+                    for (int i = 0; i < 40 && IsWindowVisible(panelHandle); i++) await Task.Delay(100);
+                    Check(!IsWindowVisible(panelHandle), "Reader is running with its settings hidden");
                     var items = await reader.Snapshot(window);
                     var beta = items.First(t => t.Text == "Option Beta");
                     var field = items.First(t => t.Text == "Type here");
+                    var file = items.First(t => t.Text == "Practice essay.txt");
                     var radioPoint = new Native.Point { X = (int)beta.X + 8, Y = (int)beta.Cy };
                     Native.SetForegroundWindow(window);
                     SetCursorPos(radioPoint.X + 50, radioPoint.Y + 40);
@@ -152,6 +166,18 @@ namespace EchoLen.Tests
                         return ((SelectionItemPattern)radio.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected;
                     });
                     Check(clicked, "Native mouse click through the actual EchoLen outline selects the other radio");
+
+                    var filePoint = new Native.Point { X = (int)file.X + 12, Y = (int)file.Cy };
+                    SetCursorPos(filePoint.X, filePoint.Y);
+                    await WaitForOutline(app, filePoint);
+                    for (int click = 0; click < 2; click++)
+                    {
+                        mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+                        mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+                        await Task.Delay(60);
+                    }
+                    var afterDoubleClick = await reader.Snapshot(window);
+                    Check(afterDoubleClick.Any(t => t.Text == "Essay opened by double-click"), "Native double-click on the outlined file item opens it");
 
                     var start = new Native.Point { X = (int)field.X + 5, Y = (int)field.Cy };
                     SetCursorPos(start.X, start.Y);
@@ -261,7 +287,11 @@ namespace EchoLen.Tests
             var status = new TextBlock { Text = "Waiting" };
             var button = new Button { Content = "Open sample", Margin = new Thickness(8) };
             button.Click += (s, e) => status.Text = "Sample opened";
-            stack.Children.Add(button); stack.Children.Add(status);
+            var files = new ListBox();
+            var file = new ListBoxItem { Content = "Practice essay.txt" };
+            file.MouseDoubleClick += (s, e) => status.Text = "Essay opened by double-click";
+            files.Items.Add(file);
+            stack.Children.Add(button); stack.Children.Add(files); stack.Children.Add(status);
             app.Run(new Window { Title = "EchoLen UI Automation test fixture", Width = 600, Height = 500, Content = stack });
         }
     }

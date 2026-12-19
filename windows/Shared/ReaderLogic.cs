@@ -10,10 +10,31 @@ namespace EchoLen.Logic
         public static bool Capture(int key, bool modified, bool ownWindow, bool navigating, bool hover)
         {
             if (modified) return false;
-            if (key == 0x75 || key == 0x77 || key == 0x78 || key == 0x79) return true;
+            if (key >= 0x75 && key <= 0x79) return true;
             if (key == 0x1b) return hover || navigating;
             if (ownWindow) return false;
             return navigating && (key >= 0x25 && key <= 0x28 || key == 0x0d);
+        }
+    }
+
+    public static class VoiceCommands
+    {
+        public static readonly string[] Commands = {
+            "start", "next", "previous", "left", "right", "open", "repeat", "stop", "pause", "settings", "voice off", "help"
+        };
+        public static IEnumerable<string> Phrases => new[] { "echo len", "echolen", "echo lens" }
+            .SelectMany(prefix => Commands.Select(command => prefix + " " + command));
+        public static string Parse(string text, float confidence, bool outputActive, bool settling)
+        {
+            if (confidence < .75f) return null;
+            var normalized = Regex.Replace((text ?? "").ToLowerInvariant(), @"\s+", " ").Trim();
+            string command = null;
+            foreach (var prefix in new[] { "echo len ", "echolen ", "echo lens " })
+                if (normalized.StartsWith(prefix, StringComparison.Ordinal)) { command = normalized.Substring(prefix.Length); break; }
+            if (command == null || !Commands.Contains(command)) return null;
+            // While the app speaks, only stop is allowed. Read-aloud content cannot open controls.
+            if ((outputActive || settling) && command != "stop") return null;
+            return command;
         }
     }
 

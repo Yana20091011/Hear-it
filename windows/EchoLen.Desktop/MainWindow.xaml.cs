@@ -24,6 +24,8 @@ namespace EchoLen.Desktop
         readonly MediaPlayer promptPlayer = new MediaPlayer();
         readonly bool background;
         Speaker speaker;
+        VoiceNavigator voiceNavigator;
+        DateTime outputEnded = DateTime.MinValue;
         Native.Keyboard keyboard;
         Forms.NotifyIcon tray;
         Target selected;
@@ -32,7 +34,13 @@ namespace EchoLen.Desktop
         IntPtr targetWindow, lastExternalWindow;
         Native.Point lastPoint;
         DateTime movedAt = DateTime.UtcNow;
-        bool hover = true, navigating, initialized, closing, querying, pointRead, speaking, holdHover;
+        bool hover = true, navigating, initialized, closing, querying, pointRead, holdHover;
+        bool speechActive;
+        bool speaking
+        {
+            get => speechActive;
+            set { speechActive = value; voiceNavigator?.SetOutput(value); }
+        }
         bool readingPassage;
         long generation, voiceGeneration;
         string lastReading, lastHistoryKey;
@@ -50,9 +58,20 @@ namespace EchoLen.Desktop
             AlexBox.IsChecked = settings.AlexPrompts; UnitList.SelectedIndex = settings.OneLine ? 1 : 0;
             RateSlider.Value = settings.Rate; StartupBox.IsChecked = Settings.AutoStart;
             speaker = new Speaker(Dispatcher);
-            speaker.Error += message => { speaking = false; history.Cancel(); StatusText.Text = message; };
+            speaker.Error += message => { speaking = false; outputEnded = DateTime.UtcNow; history.Cancel(); StatusText.Text = message; };
             speaker.Voices(list => { voices = list; RefreshVoices(); });
-            promptPlayer.MediaEnded += (s, a) => speaking = false;
+            voiceNavigator = new VoiceNavigator(Dispatcher);
+            voiceNavigator.Status += message =>
+            {
+                MicrophoneText.Text = message;
+                VoiceButton.Content = voiceNavigator.Enabled ? "Disable voice · F7" : "Enable voice · F7";
+                if (message.StartsWith("Voice unavailable:", StringComparison.Ordinal))
+                    Say("Voice navigation unavailable. Check your microphone and installed English speech recognizer in Windows settings. You can still use F8 and the arrow keys.");
+                else if (message.StartsWith("Listening", StringComparison.Ordinal))
+                    Say("Voice navigation on. Say the app name followed by next, previous or open. During reading, say the app name followed by stop before giving another command.");
+            };
+            voiceNavigator.Command += ReceiveVoiceCommand;
+            promptPlayer.MediaEnded += (s, a) => { speaking = false; outputEnded = DateTime.UtcNow; };
             promptPlayer.MediaFailed += (s, a) => { speaking = false; StatusText.Text = "Recording unavailable. Use Hear help to test your Windows voice."; };
             try
             {
@@ -68,7 +87,7 @@ namespace EchoLen.Desktop
             tray.ContextMenuStrip = menu; tray.DoubleClick += (s, a) => ShowPanel();
             initialized = true; timer.Tick += Tick; timer.Start();
             Native.GetCursorPos(out lastPoint); RefreshStatus();
-            Say("EchoLen is ready. Point and pause to hear an item. Press F8 for keyboard navigation. Press Escape to pause the reader. Press F6 for settings.");
+            Say("EchoLen is ready. Point and pause to hear an item. Press F7 to enable voice navigation, or F8 for keyboard navigation. Escape pauses the reader and turns off the microphone. F6 opens settings.");
             holdHover = true;
             if (background) Hide();
         }
@@ -92,6 +111,7 @@ namespace EchoLen.Desktop
             switch (key)
             {
                 case 0x75: ShowPanel(); return;
+                case 0x76: ToggleVoiceNavigation(null, null); return;
                 case 0x77: ToggleKeyboard(null, null); return;
                 case 0x78: StopVoice(null, null); return;
                 case 0x79: Repeat(null, null); return;
@@ -183,7 +203,7 @@ namespace EchoLen.Desktop
             speaker.Speak(text, settings, complete =>
             {
                 if (request != voiceGeneration) return;
-                speaking = false; readingPassage = false; history.Finish(ticket, complete);
+                speaking = false; readingPassage = false; outputEnded = DateTime.UtcNow; history.Finish(ticket, complete);
             });
         }
         async void ActivateSelected()
@@ -217,13 +237,14 @@ namespace EchoLen.Desktop
         void StopAudio()
         {
             voiceGeneration++; history.Cancel(); speaking = false; readingPassage = false;
+            outputEnded = DateTime.UtcNow;
             promptPlayer.Stop(); speaker?.Stop();
         }
         void Say(string text)
         {
             StopAudio(); stateMessage = text; speaking = true;
             long request = ++voiceGeneration;
-            speaker?.Speak(text, settings, complete => { if (voiceGeneration == request) speaking = false; });
+            speaker?.Speak(text, settings, complete => { if (voiceGeneration == request) { speaking = false; outputEnded = DateTime.UtcNow; } });
         }
         void Prompt(string file, string fallback)
         {
@@ -237,8 +258,9 @@ namespace EchoLen.Desktop
             StatusText.Text = navigating ? "Keyboard reading on · Esc exits" : hover ? "Point to read on · Esc pauses" : "Reader paused · F8 starts keyboard mode";
             HoverButton.Content = hover ? "Pause pointing" : "Start pointing";
         }
-        void Pause()
+        void Pause(bool disableMicrophone = true)
         {
+            if (disableMicrophone) voiceNavigator?.Disable();
             generation++; navigating = hover = false; selected = null; items.Clear();
             history.Clear(); StopAudio(); outline.Hide(); RefreshStatus();
             Say("Reader paused.");
@@ -252,6 +274,10 @@ namespace EchoLen.Desktop
         void ToggleKeyboard(object sender, RoutedEventArgs e)
         {
             if (navigating) { Pause(); return; }
+            StartKeyboard(true);
+        }
+        void StartKeyboard(bool announce)
+        {
             generation++; navigating = true; hover = false; selected = null; items.Clear();
             history.Clear(); outline.Hide();
             var active = Native.GetForegroundWindow();
@@ -262,7 +288,42 @@ namespace EchoLen.Desktop
                 else { Hide(); targetWindow = Native.GetForegroundWindow(); }
             }
             RefreshStatus();
-            Say("Keyboard reading is on. Use the arrows to choose an item. Press Enter to activate. F10 repeats. Escape exits. Press Enter on a text field to type.");
+            if (announce) Say("Keyboard reading is on. Use the arrows to choose an item. Press Enter to activate. F10 repeats. Escape exits. Press Enter on a text field to type.");
+        }
+        void ToggleVoiceNavigation(object sender, RoutedEventArgs e)
+        {
+            if (!initialized) return;
+            StopAudio(); holdHover = true;
+            if (voiceNavigator.Enabled) { voiceNavigator.Disable(); Say("Voice navigation off."); }
+            else
+            {
+                hover = false; pointRead = false; outline.Hide(); RefreshStatus();
+                voiceNavigator.Enable();
+                Say("Starting voice navigation.");
+            }
+        }
+        void ReceiveVoiceCommand(string phrase, float confidence, bool overlappedOutput)
+        {
+            if (closing || voiceNavigator == null || !voiceNavigator.Enabled) return;
+            string command = VoiceCommands.Parse(phrase, confidence, speaking || overlappedOutput, (DateTime.UtcNow - outputEnded).TotalMilliseconds < 650);
+            if (command == null) return;
+            MicrophoneText.Text = "Heard: " + phrase;
+            switch (command)
+            {
+                case "stop": StopVoice(null, null); break;
+                case "voice off": voiceNavigator.Disable(); Say("Voice navigation off."); break;
+                case "pause": Pause(false); break;
+                case "settings": ShowPanel(); break;
+                case "help": Say("Say the app name followed by next, previous, left, right, open, repeat, stop, pause, settings or voice off. While reading, stop first, then give the next command. Escape turns the microphone off."); break;
+                case "repeat": Repeat(null, null); break;
+                case "open": if (navigating) ActivateSelected(); else Say("Choose an item first. Say the app name followed by next."); break;
+                case "start": StartKeyboard(false); Move("Down"); break;
+                default:
+                    if (!navigating) StartKeyboard(false);
+                    else if (Native.OwnWindow(Native.GetForegroundWindow())) { Hide(); if (targetWindow != IntPtr.Zero) Native.SetForegroundWindow(targetWindow); }
+                    Move(command == "previous" ? "Up" : command == "left" ? "Left" : command == "right" ? "Right" : "Down");
+                    break;
+            }
         }
         void StopVoice(object sender, RoutedEventArgs e) { StopAudio(); holdHover = true; RefreshStatus(); }
         void Repeat(object sender, RoutedEventArgs e)
@@ -294,14 +355,14 @@ namespace EchoLen.Desktop
         }
         void ShowPanel() { Show(); WindowState = WindowState.Normal; Activate(); }
         void HideWindow(object sender, RoutedEventArgs e) => Hide();
-        void Help(object sender, RoutedEventArgs e) => Say("Point and pause to hear an item. Mouse clicks work normally. F8 starts keyboard reading. Arrows choose an item, Enter activates it, and Escape pauses the reader. F9 stops speech. F10 repeats. F6 opens settings. Press Enter on a text field to type. Windows shortcuts and screenshots work normally.");
+        void Help(object sender, RoutedEventArgs e) => Say("Point and pause to hear an item. Mouse clicks work normally. F7 enables voice navigation. F8 starts keyboard reading. Arrows choose an item, Enter activates it, and Escape pauses reading and turns off the microphone. F9 stops speech. F10 repeats. F6 opens settings. Press Enter on a text field to type. Windows shortcuts and screenshots work normally.");
         void CloseWindow(object sender, CancelEventArgs e)
         {
             if (!closing) { e.Cancel = true; Hide(); return; }
         }
         void Quit(object sender, RoutedEventArgs e)
         {
-            closing = true; timer.Stop(); keyboard?.Dispose(); StopAudio(); speaker?.Dispose(); automation.Dispose();
+            closing = true; timer.Stop(); keyboard?.Dispose(); voiceNavigator?.Dispose(); StopAudio(); speaker?.Dispose(); automation.Dispose();
             tray?.Dispose(); outline.Close(); promptPlayer.Close(); Close(); Application.Current.Shutdown();
         }
     }

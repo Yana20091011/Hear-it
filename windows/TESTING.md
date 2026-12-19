@@ -29,3 +29,9 @@ Before treating this preview as reliable, manually check on Windows:
 
 No live Google account or real user quiz has been tested by CI. Record the app,
 version, action and result when reporting a problem.
+
+Voice command parsing, confidence threshold, wake-phrase requirement, output
+overlap policy, F7 capture and grammar compilation are checked automatically.
+The actual panel must begin with the microphone off. Live microphone recognition,
+accents, acoustic feedback and missing-device behavior have NOT been tested
+on a user's Windows computer. CI does not enable or record a microphone.

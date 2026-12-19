@@ -24,6 +24,20 @@ namespace EchoLen.Tests
         }
         static void Logic()
         {
+            Check(KeyboardPolicy.Capture(0x76, false, false, false, false), "F7 can enable microphone without reader navigation");
+            Check(!KeyboardPolicy.Capture(0x76, true, false, true, false), "Modified F7 remains available to Windows");
+            Check(VoiceCommands.Parse("EchoLen next", .95f, false, false) == "next", "Wake phrase routes next command");
+            Check(VoiceCommands.Parse("echo len previous", .95f, false, false) == "previous", "Spaced wake phrase is recognized");
+            Check(VoiceCommands.Parse("next", .95f, false, false) == null, "Ordinary conversation cannot navigate without wake phrase");
+            Check(VoiceCommands.Parse("EchoLen open", .4f, false, false) == null, "Low-confidence recognition cannot activate");
+            Check(VoiceCommands.Parse("EchoLen open", .95f, true, false) == null, "Read-aloud content cannot open controls");
+            Check(VoiceCommands.Parse("EchoLen next", .95f, true, false) == null, "Read-aloud content cannot move selection");
+            Check(VoiceCommands.Parse("EchoLen stop", .95f, true, false) == "stop", "Stop remains available during reading");
+            Check(VoiceCommands.Parse("EchoLen open", .95f, false, true) == null, "Audio tail cannot activate after output ends");
+            Check(VoiceCommands.Parse("EchoLen voice off", .95f, false, false) == "voice off", "Microphone can be turned off by voice");
+            Check(VoiceCommands.Parse("EchoLen delete everything", .95f, false, false) == null, "Unlisted speech never becomes arbitrary commands");
+            var grammar = new System.Speech.Recognition.Grammar(VoiceNavigator.BuildGrammar(new System.Globalization.CultureInfo("en-US")));
+            Check(grammar != null, "English command grammar compiles without a microphone");
             Check(!KeyboardPolicy.Capture(0x28, false, false, false, true), "Hover mode leaves ordinary arrows alone");
             Check(!KeyboardPolicy.Capture(0x28, true, false, true, false), "Modified arrows pass through unchanged");
             Check(!KeyboardPolicy.Capture(0x2c, false, false, true, false), "Print Screen is never intercepted");
@@ -111,6 +125,7 @@ namespace EchoLen.Tests
                     Check(handle != IntPtr.Zero && !process.HasExited, "Actual desktop app starts with a visible panel");
                     await Task.Delay(1000);
                     var controls = await reader.Snapshot(handle);
+                    Check(controls.Any(t => t.Text.StartsWith("Microphone off")), "Actual app starts with microphone off");
                     var pause = controls.First(t => t.Text == "Pause pointing");
                     Check((await reader.Activate(pause)).Success, "Actual app pause button invokes without blocking UI");
                     await Task.Delay(200);

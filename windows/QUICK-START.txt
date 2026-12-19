@@ -1,4 +1,4 @@
-EchoLen Desktop 2.0.0 — Windows preview
+EchoLen Desktop 2.1.0 — Windows preview
 
 1. Extract the whole ZIP to a permanent folder. Open EchoLen-Desktop.exe.
    Windows 10/11 x64 and .NET Framework 4.8 are required. No administrator
@@ -41,7 +41,7 @@ Important limits of this first preview
 - Administrator windows, UAC prompts and the Windows sign-in screen are not
   supported. Do not run EchoLen as administrator to try to work around this.
 - Turn off the EchoLen browser extension while desktop reading is enabled
-  to avoid two readers speaking at once. F6/F8/F9/F10 are fixed in this preview.
+  to avoid two readers speaking at once. F6/F7/F8/F9/F10 are fixed in this preview.
 - Close hides to tray. Use Quit EchoLen or the tray menu to stop it completely.
 
 If it seems stuck: press Esc, then F6. If a target app stops providing its
@@ -52,3 +52,24 @@ your existing screen reader available; avoid running both speech engines at once
 
 Uninstall: uncheck Start after I sign in, Quit EchoLen, then delete its folder.
 Saved preferences are in %LOCALAPPDATA%\EchoLen\desktop-settings.json.
+
+Voice navigation (English commands, local recognition)
+- Press F7 or choose Enable voice. Voice navigation starts OFF on every launch.
+  The panel always shows the microphone state. F7 or Esc turns it off.
+- Say EchoLen next, previous, left, right, open, repeat, start, stop, pause,
+  settings, voice off, or help. Next/previous can start reading navigation.
+- During output, only EchoLen stop is accepted. Stop, wait a moment, then
+  say the next command. Other phrases overlapping output are rejected so
+  spoken page content cannot open controls. A matching stop phrase in content
+  may stop reading; F10 repeats. A headset can reduce acoustic feedback.
+- EchoLen pause pauses reading but keeps voice navigation listening.
+  EchoLen voice off switches off the microphone. Esc pauses and switches it off.
+- Requires a compatible installed English Windows speech recognition engine
+  and a default microphone, with desktop microphone access allowed in Windows.
+  An English TTS voice does not itself provide speech recognition. If the
+  recognizer is unavailable, the app reports the problem; keys still work.
+- Audio is processed by the local Windows engine. EchoLen does not upload,
+  record, or save microphone audio or request an AI API key.
+- This is fixed-command navigation, not dictation, general conversation,
+  arbitrary app launching, or voice-based sign-in. Recognition accuracy
+  depends on your microphone, accent, noise and installed engine.

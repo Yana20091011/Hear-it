@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net48</TargetFramework><UseWPF>true</UseWPF><LangVersion>latest</LangVersion><PlatformTarget>x64</PlatformTarget><AssemblyName>EchoLen.Tests</AssemblyName></PropertyGroup>
-  <ItemGroup><ProjectReference Include="../EchoLen.Desktop/EchoLen.Desktop.csproj"/><Reference Include="UIAutomationClient"/><Reference Include="UIAutomationTypes"/></ItemGroup>
+  <ItemGroup><ProjectReference Include="../EchoLen.Desktop/EchoLen.Desktop.csproj"/><Reference Include="UIAutomationClient"/><Reference Include="UIAutomationTypes"/><Reference Include="System.Speech"/></ItemGroup>
 </Project>

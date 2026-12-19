@@ -30,10 +30,10 @@
       <section class="hero container" aria-labelledby="heading">
         <div class="hero-copy">
           <h1 id="heading">Hear what’s on your screen.</h1>
-          <p class="summary">Click or use the arrow keys to hear text, links, and controls in your browser or in Windows apps.</p>
+          <p class="summary">Hear text, links, and controls on web pages. On Windows, point to an item or explore with the keyboard.</p>
           <div class="hero-actions">
             <a class="button primary" href="downloads/EchoLen-1.10.7.zip" download>Download for Chrome &amp; Edge</a>
-            <a class="button secondary" href="downloads/Point-and-Read-Desktop.zip?v=1.9.0" download="EchoLen-Desktop-1.9.0.zip">Download for Windows</a>
+            <a class="button secondary" href="downloads/EchoLen-Desktop-2.0.0-preview.zip" download="EchoLen-Desktop-2.0.0-preview.zip">Download Windows preview</a>
           </div>
           <a class="setup-link" href="#install">Installation and update guide</a>
         </div>
@@ -148,19 +148,21 @@
           </details>
         </article>
         <article class="install-card" id="windows" aria-labelledby="windows-heading" tabindex="-1">
-          <h3 id="windows-heading">Windows desktop app</h3>
-          <a class="button secondary" href="downloads/Point-and-Read-Desktop.zip?v=1.9.0" download="EchoLen-Desktop-1.9.0.zip">Download Windows ZIP</a>
-          <p class="section-note">For Windows 10 or 11 with .NET Framework 4.8.</p>
+          <h3 id="windows-heading">Windows desktop preview 2.0</h3>
+          <a class="button secondary" href="downloads/EchoLen-Desktop-2.0.0-preview.zip" download="EchoLen-Desktop-2.0.0-preview.zip">Download Windows preview 2.0 ZIP</a>
+          <p class="section-note">For Windows 10/11 x64 with .NET Framework 4.8. Portable test build; no administrator access required.</p>
           <ol class="steps">
-            <li>Extract the ZIP and open <code>EchoLen-Desktop.exe</code>.</li>
-            <li>Choose <strong>Enable Explore mode</strong> or press <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>E</kbd>. Click a file or control to hear it.</li>
-            <li>Point to a control and press <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>P</kbd> to hear it with the keyboard.</li>
+            <li>Extract the entire ZIP to a permanent folder and open <code>EchoLen-Desktop.exe</code>. Listen to the welcome.</li>
+            <li>Move your pointer and pause over an item to hear it. Mouse clicks work normally. Press <kbd>F8</kbd> to enter keyboard reading in the current app.</li>
+            <li>Use arrows to choose, <kbd>Enter</kbd> to activate, <kbd>Esc</kbd> to pause, <kbd>F9</kbd> to stop speech, and <kbd>F10</kbd> to repeat. <kbd>F6</kbd> opens settings.</li>
+            <li>Choose a Windows voice and speed. English-only is on by default. Enable <strong>Start after I sign in to Windows</strong> if you want automatic startup.</li>
           </ol>
           <details class="guide-disclosure">
-            <summary>Use File Explorer and the taskbar</summary>
-            <p>Focus a list in File Explorer and use the arrow keys to hear its selected item. Press <kbd>Enter</kbd> to open it. Click taskbar icons as usual.</p>
-            <p>Press <kbd>Win</kbd> <kbd>Shift</kbd> <kbd>S</kbd> or <kbd>Print Screen</kbd> to pause Explore mode for a screenshot. Enable it again when you’re finished.</p>
-            <p>Turn off desktop Explore mode while you use the browser extension.</p>
+            <summary>Desktop controls and preview limitations</summary>
+            <p>Pointing does not intercept clicks. Taskbar clicks, Alt+Tab, modifier combinations and screenshot shortcuts keep their normal behavior. Enter on an editable field exits reading navigation so you can type. Some laptop keyboards require Fn for function keys.</p>
+            <p>Choose <strong>Start pointing</strong> in the panel to resume hover reading after Esc. Close hides EchoLen to the tray; use <strong>Quit EchoLen</strong> to stop it completely.</p>
+            <p>This preview reads accessibility information supplied by applications. One-line pointing requires an exposed text range. OCR, sentence navigation, AI-generated voices and custom desktop shortcuts are not included. Administrator and sign-in screens are unsupported. Real Google Docs, Classroom and quiz compatibility has not yet been verified.</p>
+            <p>Four existing Alex prompts are included. New desktop guidance and page text use installed Windows voices. Keep only one reader enabled: turn off the EchoLen browser extension while using desktop reading.</p>
           </details>
         </article>
       </div>

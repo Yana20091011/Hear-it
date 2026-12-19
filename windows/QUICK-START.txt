@@ -1,0 +1,54 @@
+EchoLen Desktop 2.0.0 — Windows preview
+
+1. Extract the whole ZIP to a permanent folder. Open EchoLen-Desktop.exe.
+   Windows 10/11 x64 and .NET Framework 4.8 are required. No administrator
+   access or browser extension is needed. Windows may identify this new,
+   unsigned preview as an unrecognized application.
+2. Listen to the welcome. Move the pointer, then pause for 0.6 seconds to
+   hear the item. Clicks, double-clicks, taskbar and screenshots work normally.
+3. F8 enters keyboard reading in the current application. Arrow keys select
+   and read, Enter uses the selected control's available native action.
+   Enter on an editable text field leaves reading navigation so you can type.
+4. Esc pauses pointing and keyboard reading. All ordinary keys are restored.
+   F9 stops speech. F10 repeats. F6 opens EchoLen settings.
+5. To resume pointing, use Start pointing in the EchoLen window.
+6. Start after I sign in to Windows is optional. Check the box after putting
+   the app in its permanent folder. Uncheck it before moving/deleting the app.
+   On future sign-ins EchoLen starts in the tray with a spoken welcome.
+
+Voices and reading
+- English-only is on by default. Only installed English Windows voices are
+  selected, and Chinese text is skipped. Disable English-only for other voices.
+- Voice and speed are saved. Windows Settings can install additional speech
+  voices; not every Narrator online natural voice is available to this app.
+- Four existing Alex prompts are included: Opened, No readable text found,
+  Text field ready, and No English text. New desktop guidance uses Windows TTS.
+- One line is used when the pointed application exposes a text range.
+  Keyboard reading moves between exposed items, not individual visual lines.
+- Successfully completed readings are remembered for the reading session.
+  Interrupted or failed speech can be retried; F10 always repeats.
+
+Important limits of this first preview
+- Uses Windows accessibility data. Images, canvas-rendered pages and some
+  applications may not expose usable text. There is no OCR in this release.
+- App-specific navigation and actions vary. A selected list item may only
+  support selection; the app reports Selected instead of pretending it opened.
+- There is no mouse click interception or single-click/double-click reader
+  mode in this preview. Pointing and native clicks are intentionally separate.
+- Reading only concerns the current visible application. Scroll using normal
+  controls; press F8 again after typing. Alt+Tab and modifier shortcuts pass
+  through normally. Function keys may need Fn on some keyboards.
+- Administrator windows, UAC prompts and the Windows sign-in screen are not
+  supported. Do not run EchoLen as administrator to try to work around this.
+- Turn off the EchoLen browser extension while desktop reading is enabled
+  to avoid two readers speaking at once. F6/F8/F9/F10 are fixed in this preview.
+- Close hides to tray. Use Quit EchoLen or the tray menu to stop it completely.
+
+If it seems stuck: press Esc, then F6. If a target app stops providing its
+accessibility data, EchoLen times out without blocking normal mouse clicks.
+You can quit from the panel or tray. This is a test preview, not a replacement
+for a mature screen reader. For independent access, keep Windows Narrator or
+your existing screen reader available; avoid running both speech engines at once.
+
+Uninstall: uncheck Start after I sign in, Quit EchoLen, then delete its folder.
+Saved preferences are in %LOCALAPPDATA%\EchoLen\desktop-settings.json.

@@ -1,0 +1,32 @@
+<Window x:Class="EchoLen.Desktop.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="EchoLen Desktop 2.0 Preview" Width="560" Height="760" MinWidth="430" MinHeight="520" Background="#101E34" FontFamily="Segoe UI" WindowStartupLocation="CenterScreen">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="24">
+      <DockPanel Margin="0,0,0,18"><TextBlock FontSize="32" FontWeight="Bold" Text="EchoLen"/><TextBlock FontSize="14" Text="WINDOWS PREVIEW 2.0" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#A8EDFA"/></DockPanel>
+      <TextBlock x:Name="StatusText" FontSize="21" FontWeight="SemiBold" Text="Starting…" AutomationProperties.LiveSetting="Polite"/>
+      <TextBlock FontSize="16" Margin="0,8,0,18" Text="Point and pause to hear an item. Mouse clicks work normally. Press F8 to explore with the keyboard."/>
+      <WrapPanel>
+        <Button x:Name="HoverButton" Content="Pause pointing" Click="ToggleHover"/>
+        <Button Content="Keyboard mode · F8" Click="ToggleKeyboard"/>
+        <Button Content="Stop voice · F9" Click="StopVoice"/>
+        <Button Content="Repeat · F10" Click="Repeat"/>
+      </WrapPanel>
+      <Border BorderBrush="#42607D" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,8,0,16" Background="#1B304C">
+        <StackPanel><TextBlock Text="Current item" Foreground="#A8EDFA" FontSize="15"/><TextBlock x:Name="CurrentText" Text="Your next reading appears here." FontSize="21" Margin="0,8,0,0" MaxHeight="130" TextTrimming="CharacterEllipsis"/></StackPanel>
+      </Border>
+      <TextBlock Text="Voice" FontSize="17"/><ComboBox x:Name="VoiceList" DisplayMemberPath="Name" SelectionChanged="VoiceChanged" AutomationProperties.Name="Reading voice"/>
+      <TextBlock Text="Reading speed" FontSize="17"/><Slider x:Name="RateSlider" Minimum="-4" Maximum="4" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="RateChanged" Margin="0,10,0,18" AutomationProperties.Name="Reading speed"/>
+      <TextBlock Text="Pointing reads" FontSize="17"/>
+      <ComboBox x:Name="UnitList" SelectedIndex="1" SelectionChanged="UnitChanged" AutomationProperties.Name="Pointing reading unit"><ComboBoxItem Content="Item text"/><ComboBoxItem Content="One line (when the app exposes text)"/></ComboBox>
+      <CheckBox x:Name="EnglishBox" Content="English only — skip Chinese text" IsChecked="True" Click="SaveOptions"/>
+      <CheckBox x:Name="HistoryBox" Content="Avoid repeating completed readings" IsChecked="True" Click="SaveOptions"/>
+      <CheckBox x:Name="StartupBox" Content="Start after I sign in to Windows" Click="ChangeStartup"/>
+      <CheckBox x:Name="AlexBox" Content="Use Alex recordings for available prompts" IsChecked="True" Click="SaveOptions"/>
+      <Expander Header="Keyboard help and limitations" Foreground="#F4F8FF" Margin="0,15,0,15" FontSize="17">
+        <TextBlock FontSize="16" Margin="0,12,0,0" Text="F6: show this window. F8: keyboard mode on/off. F9: stop speech. F10: repeat. In keyboard mode, arrows select, Enter activates, and Esc pauses the reader. Enter on a text field returns the keys for typing. Tab, Windows shortcuts, modifier combinations, mouse clicks and screenshots keep their normal behavior.&#10;&#10;Pointing resumes from the button above. Turning reading off clears completed-reading history. Voices come from Windows; English-only requires an installed English voice.&#10;&#10;This preview reads information exposed by applications. Images, canvas documents, some apps and administrator or login screens may be unavailable. No automatic OCR is included in this preview. Disable the browser extension while using desktop reading to avoid two voices."/>
+      </Expander>
+      <WrapPanel><Button Content="Hear help" Click="Help"/><Button Content="Hide to tray" Click="HideWindow"/><Button Content="Quit EchoLen" Click="Quit"/></WrapPanel>
+      <TextBlock Text="Windows 10/11 · .NET Framework 4.8 · No administrator access required" FontSize="13" Foreground="#A8BED6"/>
+    </StackPanel>
+  </ScrollViewer>
+</Window>

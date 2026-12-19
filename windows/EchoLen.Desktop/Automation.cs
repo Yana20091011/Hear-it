@@ -1,0 +1,160 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using EchoLen.Logic;
+
+namespace EchoLen.Desktop
+{
+    internal sealed class Activation
+    {
+        public bool Success, Typing;
+        public string Message;
+    }
+    internal sealed class Automation : IDisposable
+    {
+        readonly BlockingCollection<Action> requests = new BlockingCollection<Action>(1);
+        readonly Dictionary<string, AutomationElement> elements = new Dictionary<string, AutomationElement>();
+        int busy;
+        bool disposed;
+        public Automation()
+        {
+            var thread = new Thread(() => { foreach (var task in requests.GetConsumingEnumerable()) task(); })
+                { IsBackground = true, Name = "EchoLen accessibility" };
+            thread.SetApartmentState(ApartmentState.MTA); thread.Start();
+        }
+        public Task<T> Run<T>(Func<T> work)
+        {
+            var result = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (disposed || Interlocked.CompareExchange(ref busy, 1, 0) != 0)
+            { result.SetException(new InvalidOperationException("The application is still responding. Try again in a moment.")); return result.Task; }
+            if (!requests.TryAdd(() =>
+            {
+                try { result.SetResult(work()); }
+                catch (Exception e) { result.SetException(e); }
+                finally { Interlocked.Exchange(ref busy, 0); }
+            })) { Interlocked.Exchange(ref busy, 0); result.SetException(new InvalidOperationException("Reader is busy.")); }
+            return result.Task;
+        }
+        public Task<Target> AtPoint(Native.Point point, bool oneLine) => Run(() =>
+        {
+            elements.Clear();
+            var element = AutomationElement.FromPoint(new Point(point.X, point.Y));
+            return Read(element, oneLine ? (Point?)new Point(point.X, point.Y) : null);
+        });
+        public Task<List<Target>> Snapshot(IntPtr window) => Run(() =>
+        {
+            elements.Clear();
+            if (window == IntPtr.Zero) return new List<Target>();
+            var root = AutomationElement.FromHandle(window);
+            var walker = TreeWalker.ControlViewWalker;
+            var queue = new Queue<AutomationElement>(); queue.Enqueue(root);
+            var result = new List<Target>(); var timer = Stopwatch.StartNew(); int visited = 0;
+            while (queue.Count > 0 && visited++ < 1600 && timer.ElapsedMilliseconds < 1800)
+            {
+                var item = queue.Dequeue();
+                try
+                {
+                    if (item.Current.ProcessId == Process.GetCurrentProcess().Id || item.Current.IsOffscreen) continue;
+                    var type = item.Current.ControlType;
+                    var child = walker.GetFirstChild(item);
+                    bool collect = type == ControlType.Text || type == ControlType.Button || type == ControlType.Edit ||
+                        type == ControlType.Hyperlink || type == ControlType.CheckBox || type == ControlType.RadioButton ||
+                        type == ControlType.ListItem || type == ControlType.TreeItem || type == ControlType.TabItem ||
+                        type == ControlType.MenuItem || type == ControlType.ComboBox || type == ControlType.Slider ||
+                        type == ControlType.DataItem || type == ControlType.Image || (child == null && type != ControlType.Window);
+                    if (collect)
+                    {
+                        var target = Read(item, null);
+                        if (target != null && !result.Any(t => t.Text == target.Text &&
+                            Math.Abs(t.X - target.X) < 3 && Math.Abs(t.Y - target.Y) < 3)) result.Add(target);
+                    }
+                    int siblings = 0;
+                    while (child != null && siblings++ < 600 && timer.ElapsedMilliseconds < 1800)
+                    {
+                        queue.Enqueue(child); child = walker.GetNextSibling(child);
+                    }
+                }
+                catch (ElementNotAvailableException) { }
+                catch (InvalidOperationException) { }
+            }
+            // A control and its own label are a single destination, not two arrow stops.
+            return result.Where(t => !result.Any(p => p.Id != t.Id && p.Actionable && !t.Actionable &&
+                p.Text == t.Text && p.X <= t.X + 2 && p.Y <= t.Y + 2 && p.Right >= t.Right - 2 && p.Bottom >= t.Bottom - 2)).ToList();
+        });
+        Target Read(AutomationElement element, Point? linePoint)
+        {
+            if (element == null) return null;
+            var info = element.Current;
+            if (info.ProcessId == Process.GetCurrentProcess().Id || info.IsPassword || info.IsOffscreen) return null;
+            var rect = info.BoundingRectangle;
+            if (rect.IsEmpty || rect.Width < 2 || rect.Height < 2) return null;
+            string text = info.Name ?? "";
+            object pattern;
+            bool actionable = element.TryGetCurrentPattern(InvokePattern.Pattern, out pattern) ||
+                element.TryGetCurrentPattern(TogglePattern.Pattern, out pattern) ||
+                element.TryGetCurrentPattern(SelectionItemPattern.Pattern, out pattern) ||
+                element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out pattern) || info.ControlType == ControlType.Edit;
+            if (element.TryGetCurrentPattern(TextPattern.Pattern, out pattern))
+            {
+                var document = (TextPattern)pattern;
+                if (linePoint.HasValue)
+                {
+                    var range = document.RangeFromPoint(linePoint.Value);
+                    range.ExpandToEnclosingUnit(TextUnit.Line);
+                    text = range.GetText(1800);
+                    var bounds = range.GetBoundingRectangles();
+                    if (bounds.Length >= 4 && bounds[2] > 0 && bounds[3] > 0)
+                        rect = new Rect(bounds[0], bounds[1], bounds[2], bounds[3]);
+                }
+                else if (string.IsNullOrWhiteSpace(text)) text = document.DocumentRange.GetText(1800);
+            }
+            if (string.IsNullOrWhiteSpace(text) && info.ControlType == ControlType.Edit && element.TryGetCurrentPattern(ValuePattern.Pattern, out pattern))
+                text = ((ValuePattern)pattern).Current.Value;
+            if (info.ControlType == ControlType.Image && (string.IsNullOrWhiteSpace(text) ||
+                System.Text.RegularExpressions.Regex.IsMatch(text, @"\.(png|jpe?g|gif|webp|svg)(\?.*)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
+                text = "Unidentified image.";
+            text = Navigation.EnglishText(text, false);
+            if (text.Length == 0) return null;
+            var id = string.Join(".", element.GetRuntimeId()) + (linePoint.HasValue ? ":line:" + Math.Round(rect.Y) : "");
+            elements[id] = element;
+            return new Target { Id = id, Text = text, X = rect.X, Y = rect.Y, Width = rect.Width, Height = rect.Height, Actionable = actionable };
+        }
+        public Task<Activation> Activate(Target target) => Run(() =>
+        {
+            AutomationElement element;
+            if (target == null || !elements.TryGetValue(target.Id, out element)) return new Activation { Message = "Choose an item with the arrow keys first." };
+            var walker = TreeWalker.ControlViewWalker;
+            for (int level = 0; element != null && level < 6; level++, element = walker.GetParent(element))
+            {
+                var current = element.Current;
+                if (!current.IsEnabled || current.IsOffscreen) return new Activation { Message = "This item is unavailable. Select it again." };
+                if (current.ControlType == ControlType.Window || current.ProcessId == Process.GetCurrentProcess().Id) break;
+                object pattern;
+                if (current.ControlType == ControlType.Edit || (current.ControlType == ControlType.Document && current.IsKeyboardFocusable))
+                { element.SetFocus(); return new Activation { Success = true, Typing = true }; }
+                if (element.TryGetCurrentPattern(TogglePattern.Pattern, out pattern))
+                { ((TogglePattern)pattern).Toggle(); return new Activation { Success = true, Message = "Selection updated." }; }
+                if (current.ControlType == ControlType.RadioButton && element.TryGetCurrentPattern(SelectionItemPattern.Pattern, out pattern))
+                { ((SelectionItemPattern)pattern).Select(); return new Activation { Success = true, Message = "Selection updated." }; }
+                if (element.TryGetCurrentPattern(InvokePattern.Pattern, out pattern))
+                { ((InvokePattern)pattern).Invoke(); return new Activation { Success = true }; }
+                if (element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out pattern))
+                {
+                    var expand = (ExpandCollapsePattern)pattern;
+                    if (expand.Current.ExpandCollapseState == ExpandCollapseState.Collapsed) expand.Expand(); else expand.Collapse();
+                    return new Activation { Success = true };
+                }
+                if (element.TryGetCurrentPattern(SelectionItemPattern.Pattern, out pattern))
+                { ((SelectionItemPattern)pattern).Select(); return new Activation { Success = true, Message = "Selected." }; }
+            }
+            return new Activation { Message = "This text has no available action." };
+        });
+        public void Dispose() { disposed = true; requests.CompleteAdding(); }
+    }
+}

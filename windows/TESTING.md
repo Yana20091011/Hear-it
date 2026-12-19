@@ -1,0 +1,29 @@
+# Desktop preview validation
+
+The Windows CI job builds the .NET Framework 4.8 x64 executable, runs shared
+navigation and reading-history checks, then drives a separate WPF fixture
+through the same UI Automation implementation used by the app. Fixture checks
+verify a radio's actual selected state, editable-field handoff, password
+exclusion and a button's observable action. Packaging runs only after success.
+
+These checks do not establish compatibility with Google Forms, Google Docs,
+Google Classroom, Windows Explorer, taskbar, or any particular user's apps.
+They also do not test speaker/audio output, low-level physical key delivery,
+mixed-DPI highlight placement or sign-in startup on a user's computer.
+
+Before treating this preview as reliable, manually check on Windows:
+
+- Welcome finishes before implicit focus/hover starts reading.
+- Pointing reads a label and a supported text line without opening it.
+- Normal click/double-click, taskbar, Alt+Tab and Win+Shift+S still work.
+- F8 arrows remain within a column while left/right reaches the adjacent area.
+- Enter opens a native button, selects a quiz option and hands off an edit box.
+- Esc restores arrows and Enter; F9 cancels speech; F10 repeats a completed item.
+- Interrupted readings are available again, completed readings stay quiet.
+- A real English Windows voice is selected even with Chinese Windows language.
+- F6 and the tray menu recover a hidden window, and Quit removes the hook.
+- Optional sign-in startup works from its permanent installed folder.
+- 100%, 150% and mixed-monitor DPI highlights align with the target.
+
+No live Google account or real user quiz has been tested by CI. Record the app,
+version, action and result when reporting a problem.

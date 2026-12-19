@@ -1,0 +1,109 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using EchoLen.Desktop;
+using EchoLen.Logic;
+
+namespace EchoLen.Tests
+{
+    class Program
+    {
+        static int passed;
+        static void Check(bool value, string name) { if (!value) throw new Exception(name); Console.WriteLine("PASS " + name); passed++; }
+        static Target Item(string id, double x, double y, double w = 100, double h = 30) => new Target { Id = id, Text = id, X = x, Y = y, Width = w, Height = h };
+        [STAThread] static int Main(string[] args)
+        {
+            if (args.Contains("--fixture")) { Fixture(); return 0; }
+            try { Logic(); AutomationChecks().GetAwaiter().GetResult(); Console.WriteLine(passed + " checks passed."); return 0; }
+            catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+        }
+        static void Logic()
+        {
+            var a = Item("a", 280, 50);
+            var b = Item("b", 300, 120);
+            var side = Item("side", 0, 85);
+            var right = Item("right", 500, 57);
+            var all = new[] { a, side, b, right };
+            Check(Navigation.Next(all, a, "Down") == b, "Down stays in offset column instead of detouring through sidebar");
+            Check(Navigation.Next(all, b, "Up") == a, "Up returns in the same column");
+            Check(Navigation.Next(all, a, "Right") == right, "Right finds an offset row");
+            Check(Navigation.Next(new[] { a, side }, a, "Down") == side, "Diagonal item remains reachable when no column matches");
+            Check(Navigation.Next(all, null, "Down") == a, "Initial selection starts at top visible item");
+            Check(Navigation.Next(new Target[0], null, "Down") == null, "Empty view is safe");
+            Check(Navigation.EnglishText("搜索 Search 中文", true) == "Search", "English demo skips Chinese text");
+            Check(Navigation.EnglishText("你好", true) == "", "Chinese-only label stays silent");
+            Check(Navigation.EnglishText("你好", false) == "你好", "Other languages remain available when enabled");
+            var history = new ReadingHistory();
+            var first = history.Begin("item:hello");
+            Check(first != 0 && history.Begin("item:hello") == 0, "Repeated pointer does not restart pending speech");
+            history.Finish(first, false);
+            var retry = history.Begin("item:hello");
+            Check(retry != 0, "Interrupted reading can be retried");
+            history.Finish(retry, true);
+            Check(history.Begin("item:hello") == 0, "Completed reading stays quiet");
+            Check(history.Begin("other:hello") != 0, "Same words in another item are not globally suppressed");
+            Check(history.Begin("item:hello", true) != 0, "Explicit repeat works");
+            var stale = history.Begin("old"); var latest = history.Begin("new");
+            history.Finish(stale, true); history.Finish(latest, false);
+            Check(history.Begin("old") != 0, "Stale completion cannot mark another reading heard");
+            history.Clear(); Check(history.Begin("item:hello") != 0, "Exit clears reading history");
+        }
+        static async Task AutomationChecks()
+        {
+            using (var fixture = Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location, "--fixture") { UseShellExecute = false }))
+            using (var reader = new Automation())
+            {
+                try
+                {
+                    for (int i = 0; i < 80; i++) { fixture.Refresh(); if (fixture.MainWindowHandle != IntPtr.Zero) break; await Task.Delay(100); }
+                    fixture.Refresh(); var window = fixture.MainWindowHandle;
+                    Check(window != IntPtr.Zero, "Separate native WPF fixture started");
+                    var items = await reader.Snapshot(window);
+                    var beta = items.FirstOrDefault(t => t.Text == "Option Beta");
+                    Check(beta != null, "UI Automation discovers quiz radio option");
+                    var result = await reader.Activate(beta);
+                    Check(result.Success, "Native option activation succeeds");
+                    var chosen = await reader.Run(() =>
+                    {
+                        var root = AutomationElement.FromHandle(window);
+                        var option = root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, "Option Beta"));
+                        object pattern;
+                        if (option.TryGetCurrentPattern(SelectionItemPattern.Pattern, out pattern)) return ((SelectionItemPattern)pattern).Current.IsSelected;
+                        if (option.TryGetCurrentPattern(TogglePattern.Pattern, out pattern)) return ((TogglePattern)pattern).Current.ToggleState == ToggleState.On;
+                        return false;
+                    });
+                    Check(chosen, "Radio is actually selected, beyond successful method return");
+                    var field = items.First(t => t.Text == "Type here");
+                    Check((await reader.Activate(field)).Typing, "Enter on text field hands over for typing");
+                    Check(!items.Any(t => t.Text.Contains("secret-password")), "Password contents never collected");
+                    var button = items.First(t => t.Text == "Open sample");
+                    Check((await reader.Activate(button)).Success, "Native button invoke works");
+                    await Task.Delay(200);
+                    var changed = await reader.Snapshot(window);
+                    Check(changed.Any(t => t.Text == "Sample opened"), "Button visibly performed its action");
+                }
+                finally { if (!fixture.HasExited) { fixture.Kill(); fixture.WaitForExit(3000); } }
+            }
+        }
+        static void Fixture()
+        {
+            var app = new Application();
+            var stack = new StackPanel { Margin = new Thickness(25) };
+            stack.Children.Add(new RadioButton { Content = "Option Alpha", GroupName = "quiz", Margin = new Thickness(8), FontSize = 20 });
+            stack.Children.Add(new RadioButton { Content = "Option Beta", GroupName = "quiz", Margin = new Thickness(8), FontSize = 20 });
+            var text = new TextBox { Text = "Type here", Margin = new Thickness(8) };
+            AutomationProperties.SetName(text, "Type here"); stack.Children.Add(text);
+            var password = new PasswordBox { Password = "secret-password", Margin = new Thickness(8) }; stack.Children.Add(password);
+            var status = new TextBlock { Text = "Waiting" };
+            var button = new Button { Content = "Open sample", Margin = new Thickness(8) };
+            button.Click += (s, e) => status.Text = "Sample opened";
+            stack.Children.Add(button); stack.Children.Add(status);
+            app.Run(new Window { Title = "EchoLen UI Automation test fixture", Width = 600, Height = 500, Content = stack });
+        }
+    }
+}

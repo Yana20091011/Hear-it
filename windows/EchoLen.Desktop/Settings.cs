@@ -1,0 +1,40 @@
+using System;
+using System.IO;
+using System.Web.Script.Serialization;
+using Microsoft.Win32;
+
+namespace EchoLen.Desktop
+{
+    public sealed class Settings
+    {
+        public bool EnglishOnly { get; set; } = true;
+        public bool AvoidRepeat { get; set; } = true;
+        public bool AlexPrompts { get; set; } = true;
+        public bool OneLine { get; set; } = true;
+        public int Rate { get; set; }
+        public string Voice { get; set; }
+        static string PathName => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EchoLen", "desktop-settings.json");
+        public static Settings Load()
+        {
+            try { return new JavaScriptSerializer().Deserialize<Settings>(File.ReadAllText(PathName)) ?? new Settings(); }
+            catch { return new Settings(); }
+        }
+        public void Save()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(PathName));
+            File.WriteAllText(PathName, new JavaScriptSerializer().Serialize(this));
+        }
+        public static bool AutoStart
+        {
+            get { using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")) return key?.GetValue("EchoLen") != null; }
+            set
+            {
+                using (var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
+                {
+                    if (value) key.SetValue("EchoLen", "\"" + System.Reflection.Assembly.GetExecutingAssembly().Location + "\" --background");
+                    else key.DeleteValue("EchoLen", false);
+                }
+            }
+        }
+    }
+}

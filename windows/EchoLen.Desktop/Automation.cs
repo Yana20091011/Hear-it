@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Text;
 using EchoLen.Logic;
 
 namespace EchoLen.Desktop
@@ -105,12 +106,16 @@ namespace EchoLen.Desktop
                 var document = (TextPattern)pattern;
                 if (linePoint.HasValue)
                 {
-                    var range = document.RangeFromPoint(linePoint.Value);
-                    range.ExpandToEnclosingUnit(TextUnit.Line);
-                    text = range.GetText(1800);
-                    var bounds = range.GetBoundingRectangles();
-                    if (bounds.Length >= 4 && bounds[2] > 0 && bounds[3] > 0)
-                        rect = new Rect(bounds[0], bounds[1], bounds[2], bounds[3]);
+                    try
+                    {
+                        var range = document.RangeFromPoint(linePoint.Value);
+                        range.ExpandToEnclosingUnit(TextUnit.Line);
+                        text = range.GetText(1800);
+                        var bounds = range.GetBoundingRectangles();
+                        if (bounds.Length > 0 && bounds[0].Width > 0 && bounds[0].Height > 0) rect = bounds[0];
+                    }
+                    catch (InvalidOperationException) { if (string.IsNullOrWhiteSpace(text)) text = document.DocumentRange.GetText(1800); }
+                    catch (NotSupportedException) { if (string.IsNullOrWhiteSpace(text)) text = document.DocumentRange.GetText(1800); }
                 }
                 else if (string.IsNullOrWhiteSpace(text)) text = document.DocumentRange.GetText(1800);
             }
@@ -129,6 +134,9 @@ namespace EchoLen.Desktop
         {
             AutomationElement element;
             if (target == null || !elements.TryGetValue(target.Id, out element)) return new Activation { Message = "Choose an item with the arrow keys first." };
+            var currentName = Navigation.EnglishText(element.Current.Name, false);
+            if (target.Actionable && currentName.Length > 0 && currentName != target.Text && !target.Id.Contains(":line:"))
+                return new Activation { Message = "The item changed. Select it again before activating." };
             var walker = TreeWalker.ControlViewWalker;
             for (int level = 0; element != null && level < 6; level++, element = walker.GetParent(element))
             {

@@ -133,7 +133,7 @@ namespace EchoLen.Desktop
             if (await Task.WhenAny(work, Task.Delay(2600)) != work)
             {
                 // Observe eventual provider failure without allowing a late result to change the UI.
-                work.ContinueWith(t => { var ignored = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+                _ = work.ContinueWith(t => { var ignored = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
                 throw new TimeoutException("This application is not responding to the reader. You can still pause or quit EchoLen.");
             }
             return await work;
@@ -241,7 +241,7 @@ namespace EchoLen.Desktop
         {
             generation++; navigating = hover = false; selected = null; items.Clear();
             history.Clear(); StopAudio(); outline.Hide(); RefreshStatus();
-            Say("Reader paused. Your keys and mouse work normally. Press F8 to resume keyboard reading.");
+            Say("Reader paused.");
         }
         void ToggleHover(object sender, RoutedEventArgs e)
         {

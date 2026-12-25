@@ -246,7 +246,15 @@ namespace EchoLen.Tests
                     reader.ReadAssetNames = true;
                     Check((await reader.AtPoint(imagePoint, false)).Text == "scan_0137.avif", "Explicit filename preference reads original label");
                     reader.ReadAssetNames = false; reader.RecognizePixels = true;
-                    Check((await reader.AtPoint(imagePoint, false)).Text.Contains("PRACTICE READING"), "Local OCR reads text from actual image pixels");
+                    Native.SetForegroundWindow(window);
+                    await Task.Delay(400);
+                    var recognized = await reader.AtPoint(imagePoint, false);
+                    if (recognized?.Text != "PRACTICE READING")
+                    {
+                        string raw = PointOcr.Read(new Rect(image.X, image.Y, image.Width, image.Height), imagePoint, false);
+                        Console.WriteLine("Fixture OCR: engine=" + PointOcr.EnginePath() + " result=" + raw + " reader=" + recognized?.Text);
+                    }
+                    Check(recognized?.Text.Contains("PRACTICE READING") == true, "Local OCR reads text from actual image pixels");
                     reader.RecognizePixels = false;
                     await PointingChecks(reader, window);
                     await NativeMouseChecks(reader, window);
@@ -301,11 +309,19 @@ namespace EchoLen.Tests
             file.MouseDoubleClick += (s, e) => status.Text = "Essay opened by double-click";
             files.Items.Add(file);
             stack.Children.Add(button); stack.Children.Add(files); stack.Children.Add(status);
-            var sample = new TextBlock { Text = "PRACTICE READING", FontSize = 30, Background = System.Windows.Media.Brushes.White,
-                Foreground = System.Windows.Media.Brushes.Black, Width = 380, Height = 52, Padding = new Thickness(6) };
-            sample.Measure(new Size(380,52)); sample.Arrange(new Rect(0,0,380,52)); sample.UpdateLayout();
-            var pixels = new System.Windows.Media.Imaging.RenderTargetBitmap(380,52,96,96,System.Windows.Media.PixelFormats.Pbgra32);
-            pixels.Render(sample);
+            var pixels = new System.Windows.Media.Imaging.BitmapImage();
+            using (var sample = new System.Drawing.Bitmap(380, 52))
+            using (var g = System.Drawing.Graphics.FromImage(sample))
+            using (var font = new System.Drawing.Font("Arial", 24))
+            using (var stream = new System.IO.MemoryStream())
+            {
+                g.Clear(System.Drawing.Color.White);
+                g.DrawString("PRACTICE READING", font, System.Drawing.Brushes.Black, 6, 3);
+                sample.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+                stream.Position = 0;
+                pixels.BeginInit(); pixels.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                pixels.StreamSource = stream; pixels.EndInit();
+            }
             var picture = new Image { Source = pixels, Width = 380, Height = 52 };
             AutomationProperties.SetName(picture, "scan_0137.avif");
             stack.Children.Add(picture);

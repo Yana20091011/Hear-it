@@ -43,9 +43,10 @@ namespace EchoLen.Desktop
                     { try { task.GetAwaiter().GetResult(); } finally { proc.StandardInput.Close(); } });
                     if (!proc.WaitForExit(1900)) { proc.Kill(); return null; }
                     writer.GetAwaiter().GetResult();
-                    errors.GetAwaiter().GetResult();
+                    var diagnostic = errors.GetAwaiter().GetResult();
+                    if (proc.ExitCode != 0) throw new InvalidOperationException("OCR failed: " + diagnostic);
                     var lines = output.GetAwaiter().GetResult().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-                    if (proc.ExitCode != 0 || lines.Length == 0) return null;
+                    if (lines.Length == 0) return null;
                     return oneLine ? lines[lines.Length / 2] : string.Join(" ", lines);
                 }
             }

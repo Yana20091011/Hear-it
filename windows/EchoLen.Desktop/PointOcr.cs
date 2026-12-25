@@ -27,22 +27,22 @@ namespace EchoLen.Desktop
             area.Intersect(Rectangle.FromLTRB((int)Math.Ceiling(bounds.Left), (int)Math.Ceiling(bounds.Top),
                 (int)Math.Floor(bounds.Right), (int)Math.Floor(bounds.Bottom)));
             if (area.Width < 8 || area.Height < 8) return null;
-            using (var bitmap = new Bitmap(area.Width, area.Height))
-            using (var graphics = Graphics.FromImage(bitmap))
-            using (var buffer = new MemoryStream())
+            string path = Path.Combine(Path.GetTempPath(), "EchoLen-" + Guid.NewGuid().ToString("N") + ".png");
+            try
             {
-                graphics.CopyFromScreen(area.Location, Point.Empty, area.Size);
-                bitmap.Save(buffer, ImageFormat.Png);
-                using (var proc = Process.Start(new ProcessStartInfo(exe, "stdin stdout -l eng --psm 6")
-                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true }))
+                using (var bitmap = new Bitmap(area.Width, area.Height))
+                {
+                    using (var graphics = Graphics.FromImage(bitmap))
+                        graphics.CopyFromScreen(area.Location, Point.Empty, area.Size);
+                    using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                        bitmap.Save(file, ImageFormat.Png);
+                }
+                using (var proc = Process.Start(new ProcessStartInfo(exe, "\"" + path + "\" stdout -l eng --psm 6")
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true }))
                 {
                     var output = proc.StandardOutput.ReadToEndAsync();
                     var errors = proc.StandardError.ReadToEndAsync();
-                    buffer.Position = 0;
-                    var writer = buffer.CopyToAsync(proc.StandardInput.BaseStream).ContinueWith(task =>
-                    { try { task.GetAwaiter().GetResult(); } finally { proc.StandardInput.Close(); } });
-                    if (!proc.WaitForExit(1900)) { proc.Kill(); return null; }
-                    writer.GetAwaiter().GetResult();
+                    if (!proc.WaitForExit(1900)) { proc.Kill(); proc.WaitForExit(); return null; }
                     var diagnostic = errors.GetAwaiter().GetResult();
                     if (proc.ExitCode != 0) throw new InvalidOperationException("OCR failed: " + diagnostic);
                     var lines = output.GetAwaiter().GetResult().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
@@ -50,6 +50,7 @@ namespace EchoLen.Desktop
                     return oneLine ? lines[lines.Length / 2] : string.Join(" ", lines);
                 }
             }
+            finally { File.Delete(path); }
         }
     }
 }

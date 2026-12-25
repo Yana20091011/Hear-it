@@ -5,6 +5,17 @@ using System.Text.RegularExpressions;
 
 namespace EchoLen.Logic
 {
+    internal sealed class PendingNavigation
+    {
+        readonly Queue<Action> commands = new Queue<Action>();
+        public void Enqueue(Action run) => commands.Enqueue(run);
+        public void Clear() => commands.Clear();
+        public void Resume(Func<bool> busy)
+        {
+            while (commands.Count > 0 && !busy()) commands.Dequeue()();
+        }
+    }
+
     public static class KeyboardPolicy
     {
         public static bool Capture(int key, bool modified, bool ownWindow, bool navigating, bool hover, bool voiceEnabled = false)
@@ -42,7 +53,7 @@ namespace EchoLen.Logic
     {
         public string Id, Text, OriginalName;
         public double X, Y, Width, Height;
-        public bool Actionable;
+        public bool Actionable, NeedsOcr;
         public double Right => X + Width;
         public double Bottom => Y + Height;
         public double Cx => X + Width / 2;

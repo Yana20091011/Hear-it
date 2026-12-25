@@ -43,10 +43,19 @@ namespace EchoLen.Desktop
                 .Where(c => c.Length == 12 && c[0] == "5" && !string.IsNullOrWhiteSpace(c[11]))
                 .Select(c => new { Key = string.Join(".", c.Skip(1).Take(4)), Text = c[11],
                     Left = int.Parse(c[6]), Top = int.Parse(c[7]), Width = int.Parse(c[8]), Height = int.Parse(c[9]) });
-            var lines = words.GroupBy(w => w.Key).Select(g => new { Text = string.Join(" ", g.Select(w => w.Text)),
-                Top = g.Min(w => w.Top), Bottom = g.Max(w => w.Top + w.Height),
-                Left = g.Min(w => w.Left), Right = g.Max(w => w.Left + w.Width) }).ToList();
-            if (!oneLine) return string.Join(" ", lines.Select(l => l.Text));
+            if (!oneLine) return string.Join(" ", words.Select(w => w.Text));
+            var lines = words.GroupBy(w => w.Key).SelectMany(row =>
+            {
+                int part = 0, right = int.MinValue / 2;
+                return row.OrderBy(w => w.Left).GroupBy(w =>
+                {
+                    if (w.Left - right > Math.Max(28, 2 * w.Height)) part++;
+                    right = w.Left + w.Width;
+                    return part;
+                }).Select(g => new { Text = string.Join(" ", g.Select(w => w.Text)),
+                    Top = g.Min(w => w.Top), Bottom = g.Max(w => w.Top + w.Height),
+                    Left = g.Min(w => w.Left), Right = g.Max(w => w.Left + w.Width) });
+            }).ToList();
             return lines.OrderBy(l => Math.Max(0, Math.Max(l.Top - y, y - l.Bottom)))
                 .ThenBy(l => Math.Max(0, Math.Max(l.Left - x, x - l.Right)))
                 .ThenBy(l => Math.Abs(l.Top + l.Bottom - y * 2)).FirstOrDefault()?.Text;

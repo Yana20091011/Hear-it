@@ -176,7 +176,7 @@ namespace EchoLen.Desktop
                     if (settings.RecognizePixels) Say(StatusText.Text);
                 }
             }
-            finally { querying = false; }
+            finally { FinishQuery(); }
         }
         async Task<T> WithTimeout<T>(Task<T> work)
         {
@@ -190,9 +190,29 @@ namespace EchoLen.Desktop
         }
         static string ReadableError(Exception error) => error is System.Windows.Automation.ElementNotAvailableException
             ? "The page changed. Use an arrow key to select again." : error.Message;
+        readonly PendingNavigation pendingInputs = new PendingNavigation();
+
+        bool WaitForQuery(Action retry)
+        {
+            if (!querying) return false;
+            long session = generation;
+            var window = Native.GetForegroundWindow();
+            pendingInputs.Enqueue(() =>
+            {
+                if (!closing && session == generation && Native.GetForegroundWindow() == window) retry();
+            });
+            return true;
+        }
+
+        void FinishQuery()
+        {
+            querying = false;
+            pendingInputs.Resume(() => querying);
+        }
+
         async void Move(string direction)
         {
-            if (querying) { System.Media.SystemSounds.Beep.Play(); return; }
+            if (WaitForQuery(() => Move(direction))) return;
             var active = Native.GetForegroundWindow();
             if (Native.OwnWindow(active)) return;
             if (targetWindow != active)
@@ -215,17 +235,30 @@ namespace EchoLen.Desktop
                     origin = items.Where(t => t.X <= point.X && point.X < t.Right && t.Y <= point.Y && point.Y < t.Bottom)
                         .OrderBy(t => t.Width * t.Height).FirstOrDefault();
                 }
+                if (selected != null && origin == null && !selectedAt.HasValue)
+                {
+                    pendingInputs.Clear(); selected = null; outline.Hide();
+                    Say("The page changed. Choose the item again."); return;
+                }
                 var next = Navigation.Next(items, origin, direction);
                 if (next == null)
                 {
+                    pendingInputs.Clear();
                     if (items.Count == 0) Prompt("empty", "No readable text found.");
-                    else { System.Media.SystemSounds.Beep.Play(); StatusText.Text = "No further item in that direction. Try another arrow, Tab, or scroll."; }
+                    else Say("No further item in that direction.");
                     return;
                 }
+                if (next.NeedsOcr)
+                {
+                    outline.Hide();
+                    next = await WithTimeout(automation.ReadKeyboardTarget(next, active));
+                }
+                if (version != generation || !navigating || Native.GetForegroundWindow() != active)
+                { pendingInputs.Clear(); return; }
                 selectedAt = null; selected = next; outline.Mark(next); ReadSelected(false); RefreshStatus();
             }
-            catch (Exception error) { StatusText.Text = ReadableError(error); }
-            finally { querying = false; }
+            catch (Exception error) { pendingInputs.Clear(); selected = null; outline.Hide(); if (version == generation) Say(ReadableError(error)); }
+            finally { FinishQuery(); }
         }
         void ReadSelected(bool force)
         {
@@ -251,8 +284,8 @@ namespace EchoLen.Desktop
         }
         async void ActivateSelected()
         {
+            if (WaitForQuery(ActivateSelected)) return;
             if (selected == null) { Say("Point and pause on an item, or choose one with the arrow keys."); return; }
-            if (querying) { System.Media.SystemSounds.Beep.Play(); return; }
             var point = selectedAt;
             if (!point.HasValue && Native.GetForegroundWindow() != targetWindow) { selected = null; Say("The window changed. Select the item again."); return; }
             querying = true; long version = generation;
@@ -267,6 +300,7 @@ namespace EchoLen.Desktop
                 }
                 else result = await WithTimeout(automation.Activate(selected));
                 if (version != generation) return;
+                pendingInputs.Clear();
                 if (result.Success)
                 {
                     outline.Hide(); selected = null; selectedAt = null; items.Clear();
@@ -281,8 +315,8 @@ namespace EchoLen.Desktop
                 else Say(result.Message ?? "This item could not be activated.");
                 RefreshStatus();
             }
-            catch (Exception error) { Say("Could not activate this item. " + ReadableError(error)); }
-            finally { querying = false; }
+            catch (Exception error) { pendingInputs.Clear(); Say("Could not activate this item. " + ReadableError(error)); }
+            finally { FinishQuery(); }
         }
         void StopAudio()
         {

@@ -45,6 +45,21 @@ namespace EchoLen.Tests
             Check(PointOcr.SelectText(rows, true, 10, 10) == "Mercury", "Two recognized rows: pointer on first reads first");
             Check(PointOcr.SelectText(rows, true, 10, 30) == "Venus", "Pointer on second reads second");
             Check(PointOcr.SelectText(rows, false, 10, 30) == "Mercury Venus", "Item mode keeps all recognized lines");
+            const string split = "5\t1\t1\t1\t1\t1\t10\t10\t80\t15\t97\tMercury\n5\t1\t1\t1\t1\t2\t310\t10\t60\t15\t98\tVenus";
+            Check(PointOcr.SelectText(split, true, 45, 15) == "Mercury" && PointOcr.SelectText(split, true, 335, 15) == "Venus", "Side by side OCR choices follow pointer column");
+            var queue = new PendingNavigation();
+            bool busy = true;
+            string sequence = "";
+            queue.Enqueue(() => { sequence += "move"; busy = true; });
+            queue.Enqueue(() => sequence += "-open");
+            queue.Resume(() => busy);
+            Check(sequence == "", "Busy navigation retains both inputs");
+            busy = false; queue.Resume(() => busy);
+            Check(sequence == "move", "Pending Enter waits for movement to finish");
+            busy = false; queue.Resume(() => busy);
+            Check(sequence == "move-open", "Enter resumes after arrow selection");
+            queue.Enqueue(() => sequence += "-stale"); queue.Clear(); queue.Resume(() => false);
+            Check(sequence == "move-open", "Invalidated navigation cannot open an old item");
             var grammar = new System.Speech.Recognition.Grammar(VoiceNavigator.BuildGrammar(new System.Globalization.CultureInfo("en-US")));
             Check(grammar != null, "English command grammar compiles without a microphone");
             Check(!KeyboardPolicy.Capture(0x28, false, false, false, true), "Hover mode leaves ordinary arrows alone");
@@ -226,7 +241,8 @@ namespace EchoLen.Tests
                     var beta = items.FirstOrDefault(t => t.Text == "Option Beta");
                     Check(beta != null, "UI Automation discovers quiz radio option");
                     var result = await reader.Activate(beta);
-                    Check(result.Success, "Native option activation succeeds");
+                    Check(result.Success && result.Message == "Option Beta, selected.", "Native option confirms selected label");
+                    Check((await reader.Activate(beta)).Message == "Option Beta, already selected.", "Repeating selection reports existing state");
                     var chosen = await reader.Run(() =>
                     {
                         var root = AutomationElement.FromHandle(window);
@@ -255,6 +271,8 @@ namespace EchoLen.Tests
                     reader.ReadAssetNames = false; reader.RecognizePixels = true;
                     Native.SetForegroundWindow(window);
                     await Task.Delay(400);
+                    var keyboardImage = (await reader.Snapshot(window)).First(t => t.OriginalName == "scan_0137.avif");
+                    Check(keyboardImage.NeedsOcr && (await reader.ReadKeyboardTarget(keyboardImage, window)).Text.Contains("PRACTICE READING"), "Keyboard snapshot selection recognizes actual image without moving the mouse");
                     var recognized = await reader.AtPoint(imagePoint, false);
                     if (recognized?.Text != "PRACTICE READING")
                     {

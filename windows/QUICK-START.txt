@@ -1,4 +1,4 @@
-EchoLen Desktop 2.2.1 — Windows preview
+EchoLen Desktop 2.3.0 — Windows preview
 
 1. Extract the whole ZIP to a permanent folder. Open EchoLen-Desktop.exe.
    Windows 10/11 x64 and .NET Framework 4.8 are required. No administrator
@@ -82,8 +82,14 @@ F6 > Reading options
 - By default, read the accessible description. If an image has only a filename,
   say "Unidentified image." File items in a file list retain their real names.
 - Enable "Read image filenames" if you want the original filename as fallback.
-- Enable "Recognize unreadable images and documents under the pointer" for local
+- Enable "Recognize unreadable images and documents under the pointer or selected with arrows" for local
   English OCR. Install Tesseract OCR for Windows with English data first and
   restart EchoLen. The panel reports whether it found tesseract.exe.
 - Point and pause on the visible image. Recognition reads a bounded area near
   the pointer and can make mistakes. It does not describe photos without text.
+
+Keyboard reading: a quick arrow then Enter is processed in order. Esc cancels
+queued input. At a boundary or if the target changes, choose the item again.
+When OCR is on, selecting an unlabeled image with an arrow recognizes its
+visible central region without moving your mouse. In pointer line mode,
+widely separated choices within an OCR row are read separately.

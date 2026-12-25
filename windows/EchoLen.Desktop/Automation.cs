@@ -156,7 +156,8 @@ namespace EchoLen.Desktop
             bool image = info.ControlType == ControlType.Image;
             bool asset = FilenameLabel(element, info.ControlType, text);
             bool missing = string.IsNullOrWhiteSpace(text);
-            if (asset || (missing && (image || info.ControlType == ControlType.Document || info.ControlType == ControlType.Custom)))
+            bool needsOcr = asset || (missing && (image || info.ControlType == ControlType.Document || info.ControlType == ControlType.Custom));
+            if (needsOcr)
             {
                 string recognized = null, notice = null;
                 if (RecognizePixels && pointer.HasValue)
@@ -168,14 +169,28 @@ namespace EchoLen.Desktop
                     if (string.IsNullOrWhiteSpace(recognized) && notice == null) notice = "No readable text found here.";
                 }
                 text = !string.IsNullOrWhiteSpace(recognized) && !IsAssetName(recognized) ? recognized :
-                    asset && ReadAssetNames ? (notice == null ? text : text + ". " + notice) : notice ?? (image || asset ? "Unidentified image." : "");
+                    asset && ReadAssetNames ? (notice == null ? text : text + ". " + notice) : notice ?? (image || asset ? "Unidentified image." : RecognizePixels ? "Document text." : "");
             }
             text = Navigation.EnglishText(text, false);
             if (text.Length == 0) return null;
             var id = string.Join(".", element.GetRuntimeId()) + (hasLine ? ":line:" + Math.Round(rect.Y) : "");
             elements[id] = element;
-            return new Target { Id = id, OriginalName = Navigation.EnglishText(info.Name, false), Text = text, X = rect.X, Y = rect.Y, Width = rect.Width, Height = rect.Height, Actionable = actionable };
+            return new Target { Id = id, OriginalName = Navigation.EnglishText(info.Name, false), Text = text, X = rect.X, Y = rect.Y, Width = rect.Width, Height = rect.Height, Actionable = actionable, NeedsOcr = RecognizePixels && needsOcr };
         }
+        public Task<Target> ReadKeyboardTarget(Target target, IntPtr window) => Run(() =>
+        {
+            if (Native.GetForegroundWindow() != window || !elements.TryGetValue(target.Id, out var element))
+                throw new InvalidOperationException("The window changed. Choose the item again.");
+            var bounds = element.Current.BoundingRectangle;
+            if (bounds.IsEmpty || element.Current.IsOffscreen || element.Current.IsPassword)
+                throw new InvalidOperationException("This item is no longer available.");
+            var point = new Native.Point { X = (int)(bounds.Left + bounds.Width / 2), Y = (int)(bounds.Top + bounds.Height / 2) };
+            var hit = AutomationElement.FromPoint(new Point(point.X, point.Y));
+            if (hit == null || !AutomationElement.Equals(hit, element))
+                throw new InvalidOperationException("This item is covered. Choose it again when visible.");
+            return Read(element, null, point) ?? throw new InvalidOperationException("No readable text.");
+        });
+
         public Task<Activation> Activate(Target target) => Run(() => ActivateCurrent(target));
 
         public Task<Activation> ActivatePointed(Target expected, Native.Point point, bool oneLine) => Run(() =>
@@ -204,10 +219,19 @@ namespace EchoLen.Desktop
                 object pattern;
                 if (current.ControlType == ControlType.Edit || (current.ControlType == ControlType.Document && current.IsKeyboardFocusable))
                 { element.SetFocus(); return new Activation { Success = true, Typing = true }; }
-                if (element.TryGetCurrentPattern(TogglePattern.Pattern, out pattern))
-                { ((TogglePattern)pattern).Toggle(); return new Activation { Success = true, Message = "Selection updated." }; }
+                string label = string.IsNullOrWhiteSpace(current.Name) ? target.Text : current.Name;
                 if (current.ControlType == ControlType.RadioButton && element.TryGetCurrentPattern(SelectionItemPattern.Pattern, out pattern))
-                { ((SelectionItemPattern)pattern).Select(); return new Activation { Success = true, Message = "Selection updated." }; }
+                    return SelectChoice((SelectionItemPattern)pattern, label);
+                if (element.TryGetCurrentPattern(TogglePattern.Pattern, out pattern))
+                {
+                    var toggle = (TogglePattern)pattern;
+                    var before = toggle.Current.ToggleState;
+                    toggle.Toggle();
+                    var after = toggle.Current.ToggleState;
+                    if (after == before) return new Activation { Message = "Selection not confirmed." };
+                    return new Activation { Success = true, Message = label + (after == ToggleState.On ? ", on." :
+                        after == ToggleState.Off ? ", off." : ", partially selected.") };
+                }
                 if (element.TryGetCurrentPattern(InvokePattern.Pattern, out pattern))
                 { ((InvokePattern)pattern).Invoke(); return new Activation { Success = true }; }
                 if (element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out pattern))
@@ -217,9 +241,17 @@ namespace EchoLen.Desktop
                     return new Activation { Success = true };
                 }
                 if (element.TryGetCurrentPattern(SelectionItemPattern.Pattern, out pattern))
-                { ((SelectionItemPattern)pattern).Select(); return new Activation { Success = true, Message = "Selected." }; }
+                return SelectChoice((SelectionItemPattern)pattern, label);
             }
             return new Activation { Message = "This text has no available action." };
+        }
+        static Activation SelectChoice(SelectionItemPattern choice, string label)
+        {
+            bool before = choice.Current.IsSelected;
+            if (!before) choice.Select();
+            return choice.Current.IsSelected
+                ? new Activation { Success = true, Message = label + (before ? ", already selected." : ", selected.") }
+                : new Activation { Message = "Selection not confirmed." };
         }
         public void Dispose() { disposed = true; requests.CompleteAdding(); }
     }

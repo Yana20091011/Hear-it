@@ -33,7 +33,7 @@
           <p class="summary">Hear text, links, and controls on web pages. On Windows, point to an item or explore with the keyboard.</p>
           <div class="hero-actions">
             <a class="button primary" href="downloads/EchoLen-1.10.7.zip" download>Download for Chrome &amp; Edge</a>
-            <a class="button secondary" href="downloads/EchoLen-Desktop-2.3.0-preview.zip" download="EchoLen-Desktop-2.3.0-preview.zip">Download Windows preview</a>
+            <a class="button secondary" href="downloads/EchoLen-Desktop-2.4.0-preview.zip" download="EchoLen-Desktop-2.4.0-preview.zip">Download Windows preview</a>
           </div>
           <a class="setup-link" href="#install">Installation and update guide</a>
         </div>
@@ -148,13 +148,14 @@
           </details>
         </article>
         <article class="install-card" id="windows" aria-labelledby="windows-heading" tabindex="-1">
-          <h3 id="windows-heading">Windows desktop preview 2.3.0</h3>
-          <a class="button secondary" href="downloads/EchoLen-Desktop-2.3.0-preview.zip" download="EchoLen-Desktop-2.3.0-preview.zip">Download Windows preview 2.3.0 ZIP</a>
+          <h3 id="windows-heading">Windows desktop preview 2.4.0</h3>
+          <a class="button secondary" href="downloads/EchoLen-Desktop-2.4.0-preview.zip" download="EchoLen-Desktop-2.4.0-preview.zip">Download Windows preview 2.4.0 ZIP</a>
           <p class="section-note">For Windows 10/11 x64 with .NET Framework 4.8. Portable test build; no administrator access required.</p>
           <ol class="steps">
             <li>Extract the entire ZIP to a permanent folder and open <code>EchoLen-Desktop.exe</code>. Listen to the welcome.</li>
             <li>Point to an item and pause for about half a second to hear it. Click an option once, double-click a file item, or drag to select text as usual. The highlight sits outside the item. Press <kbd>F8</kbd> to enter keyboard reading in the current app.</li>
             <li>Use arrows to choose, <kbd>Enter</kbd> to activate, <kbd>Esc</kbd> to pause, <kbd>F9</kbd> to stop speech, and <kbd>F10</kbd> to repeat. <kbd>F6</kbd> opens settings.</li>
+            <li>Press <kbd>F5</kbd> to jump to the next visible editable field, then <kbd>Enter</kbd> to type. Change the shortcut in <kbd>F6</kbd> settings. Rapid arrow presses interrupt reading and speak the final settled item.</li>
             <li>Choose a Windows voice and speed. English-only is on by default. Enable <strong>Start after I sign in to Windows</strong> if you want automatic startup.</li>
           </ol>
           <details class="guide-disclosure">
@@ -165,7 +166,7 @@
           </details>
           <details class="guide-disclosure">
             <summary>Desktop controls and preview limitations</summary>
-            <p>Pointing does not intercept clicks. Taskbar clicks, Alt+Tab, modifier combinations and screenshot shortcuts keep their normal behavior. Enter on an editable field exits reading navigation so you can type. Some laptop keyboards require Fn for function keys.</p>
+            <p>Pointing does not intercept clicks. Taskbar clicks, Alt+Tab, modifier combinations and screenshot shortcuts keep their normal behavior. Enter on an editable field exits reading navigation so you can type. When you switch between windows with Alt+Tab, EchoLen can resume a previous keyboard selection if its identity and text still match. Separate browser tabs in the same window do not have independent memory. F5 is captured only in keyboard mode when assigned to the next field. Some laptop keyboards require Fn for function keys.</p>
             <p>Choose <strong>Start pointing</strong> in the panel to resume hover reading after Esc. Close hides EchoLen to the tray; use <strong>Quit EchoLen</strong> to stop it completely.</p>
             <p>This preview reads accessibility information supplied by applications. One-line pointing requires an exposed text range. In F6 settings, turn on local English OCR to read text from unlabeled images under the pointer or selected with arrow keys. For side-by-side choices, use the one-line pointing mode. Install Tesseract OCR for Windows with English data and restart EchoLen first. Image filenames have a separate switch and are off by default. Administrator and sign-in screens are unsupported. Real Google Docs, Classroom and quiz compatibility has not yet been verified.</p>
             <p>Four existing Alex prompts are included. New desktop guidance and page text use installed Windows voices. Keep only one reader enabled: turn off the EchoLen browser extension while using desktop reading.</p>

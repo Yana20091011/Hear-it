@@ -10,6 +10,8 @@ namespace EchoLen.Desktop
         public bool EnglishOnly { get; set; } = true;
         public bool AvoidRepeat { get; set; } = true;
         public bool AlexPrompts { get; set; } = true;
+        public bool ReadAssetNames { get; set; }
+        public bool RecognizePixels { get; set; }
         public bool OneLine { get; set; } = true;
         public int Rate { get; set; }
         public string Voice { get; set; }

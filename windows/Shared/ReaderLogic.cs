@@ -40,7 +40,7 @@ namespace EchoLen.Logic
 
     public sealed class Target
     {
-        public string Id, Text;
+        public string Id, Text, OriginalName;
         public double X, Y, Width, Height;
         public bool Actionable;
         public double Right => X + Width;

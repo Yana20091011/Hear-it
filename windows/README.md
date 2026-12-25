@@ -1,4 +1,4 @@
-# EchoLen Desktop 2.1.1 preview
+# EchoLen Desktop 2.2.0 preview
 
 Windows 10/11 x64 accessibility reader. Targets .NET Framework 4.8; uses WPF,
 Windows UI Automation and System.Speech, without external NuGet dependencies.
@@ -17,7 +17,7 @@ does not activate or take mouse input. Start at sign-in changes only the
 current user's Run entry when the checkbox is explicitly changed.
 
 The preview is a standalone reader. It does not coordinate with the browser
-extension yet; use one reader at a time. Screenshot OCR, AI voice APIs, sentence
+extension yet; use one reader at a time. AI voice APIs, sentence
 stepping and customizable desktop function keys are not included in 2.1.
 
 Voice navigation uses a separate opt-in System.Speech recognition engine. Only

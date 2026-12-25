@@ -39,6 +39,8 @@ namespace EchoLen.Tests
             Check(VoiceCommands.Parse("EchoLen open", .95f, false, true) == null, "Audio tail cannot activate after output ends");
             Check(VoiceCommands.Parse("EchoLen voice off", .95f, false, false) == "voice off", "Microphone can be turned off by voice");
             Check(VoiceCommands.Parse("EchoLen delete everything", .95f, false, false) == null, "Unlisted speech never becomes arbitrary commands");
+            Check(EchoLen.Desktop.Automation.IsAssetName("https://site.invalid/media/img.AVIF#preview"), "Identify AVIF URLs with fragments");
+            Check(!EchoLen.Desktop.Automation.IsAssetName("Open the image to review your answer"), "Keep meaningful button names");
             var grammar = new System.Speech.Recognition.Grammar(VoiceNavigator.BuildGrammar(new System.Globalization.CultureInfo("en-US")));
             Check(grammar != null, "English command grammar compiles without a microphone");
             Check(!KeyboardPolicy.Capture(0x28, false, false, false, true), "Hover mode leaves ordinary arrows alone");
@@ -239,6 +241,13 @@ namespace EchoLen.Tests
                     await Task.Delay(200);
                     var changed = await reader.Snapshot(window);
                     Check(changed.Any(t => t.Text == "Sample opened"), "Button visibly performed its action");
+                    var image = changed.First(t => t.Text == "Unidentified image.");
+                    var imagePoint = new Native.Point { X = (int)image.Cx, Y = (int)image.Cy };
+                    reader.ReadAssetNames = true;
+                    Check((await reader.AtPoint(imagePoint, false)).Text == "scan_0137.avif", "Explicit filename preference reads original label");
+                    reader.ReadAssetNames = false; reader.RecognizePixels = true;
+                    Check((await reader.AtPoint(imagePoint, false)).Text.Contains("PRACTICE READING"), "Local OCR reads text from actual image pixels");
+                    reader.RecognizePixels = false;
                     await PointingChecks(reader, window);
                     await NativeMouseChecks(reader, window);
                 }
@@ -292,6 +301,14 @@ namespace EchoLen.Tests
             file.MouseDoubleClick += (s, e) => status.Text = "Essay opened by double-click";
             files.Items.Add(file);
             stack.Children.Add(button); stack.Children.Add(files); stack.Children.Add(status);
+            var sample = new TextBlock { Text = "PRACTICE READING", FontSize = 30, Background = System.Windows.Media.Brushes.White,
+                Foreground = System.Windows.Media.Brushes.Black, Width = 380, Height = 52, Padding = new Thickness(6) };
+            sample.Measure(new Size(380,52)); sample.Arrange(new Rect(0,0,380,52)); sample.UpdateLayout();
+            var pixels = new System.Windows.Media.Imaging.RenderTargetBitmap(380,52,96,96,System.Windows.Media.PixelFormats.Pbgra32);
+            pixels.Render(sample);
+            var picture = new Image { Source = pixels, Width = 380, Height = 52 };
+            AutomationProperties.SetName(picture, "scan_0137.avif");
+            stack.Children.Add(picture);
             app.Run(new Window { Title = "EchoLen UI Automation test fixture", Width = 600, Height = 500, Content = stack });
         }
     }

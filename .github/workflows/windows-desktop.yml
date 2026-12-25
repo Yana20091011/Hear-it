@@ -19,6 +19,8 @@ jobs:
       - name: Build Windows app and regression checks
         working-directory: windows
         run: dotnet build EchoLen.Tests/EchoLen.Tests.csproj -c Release
+      - name: Install English OCR engine for the pixel recognition check
+        run: choco install tesseract -y --no-progress
       - name: Run navigation, completion history and native UI Automation checks
         shell: pwsh
         run: |
@@ -31,9 +33,9 @@ jobs:
           Copy-Item windows/EchoLen.Desktop/bin/Release/net48/* package/EchoLen-Desktop -Recurse
           Copy-Item windows/QUICK-START.txt package/EchoLen-Desktop/QUICK-START.txt
           Copy-Item windows/TESTING.md package/EchoLen-Desktop/TESTING.md
-          Compress-Archive -Path package/EchoLen-Desktop -DestinationPath EchoLen-Desktop-2.1.1-preview.zip
+          Compress-Archive -Path package/EchoLen-Desktop -DestinationPath EchoLen-Desktop-2.2.0-preview.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: EchoLen-Desktop-2.1.1-preview
-          path: EchoLen-Desktop-2.1.1-preview.zip
+          name: EchoLen-Desktop-2.2.0-preview
+          path: EchoLen-Desktop-2.2.0-preview.zip
           retention-days: 30

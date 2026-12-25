@@ -1,4 +1,4 @@
-EchoLen Desktop 2.1.1 — Windows preview
+EchoLen Desktop 2.2.0 — Windows preview
 
 1. Extract the whole ZIP to a permanent folder. Open EchoLen-Desktop.exe.
    Windows 10/11 x64 and .NET Framework 4.8 are required. No administrator
@@ -30,7 +30,7 @@ Voices and reading
 
 Important limits of this first preview
 - Uses Windows accessibility data. Images, canvas-rendered pages and some
-  applications may not expose usable text. There is no OCR in this release.
+  applications may not expose usable text. Optional pointer OCR requires Tesseract with English data.
 - App-specific navigation and actions vary. A selected list item may only
   support selection; the app reports Selected instead of pretending it opened.
 - There is no mouse click interception or single-click/double-click reader
@@ -77,3 +77,13 @@ Voice navigation (English commands, local recognition)
 - This is fixed-command navigation, not dictation, general conversation,
   arbitrary app launching, or voice-based sign-in. Recognition accuracy
   depends on your microphone, accent, noise and installed engine.
+
+F6 > Reading options
+- By default, read the accessible description. If an image has only a filename,
+  say "Unidentified image." File items in a file list retain their real names.
+- Enable "Read image filenames" if you want the original filename as fallback.
+- Enable "Recognize unreadable images and documents under the pointer" for local
+  English OCR. Install Tesseract OCR for Windows with English data first and
+  restart EchoLen. The panel reports whether it found tesseract.exe.
+- Point and pause on the visible image. Recognition reads a bounded area near
+  the pointer and can make mistakes. It does not describe photos without text.

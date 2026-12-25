@@ -21,6 +21,10 @@ namespace EchoLen.Desktop
     {
         readonly BlockingCollection<Action> requests = new BlockingCollection<Action>(1);
         readonly Dictionary<string, AutomationElement> elements = new Dictionary<string, AutomationElement>();
+        public volatile bool ReadAssetNames, RecognizePixels;
+        internal static bool IsAssetName(string value) => System.Text.RegularExpressions.Regex.IsMatch((value ?? "").Trim(),
+            @"(?:^|[/\\])[^/\\]*\.(?:png|jpe?g|jfif|gif|webp|svgz?|ico|bmp|tiff?|avif|heic|heif)(?:[?#].*)?$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         int busy;
         bool disposed;
         public Automation()
@@ -51,7 +55,7 @@ namespace EchoLen.Desktop
         {
             var location = new Point(point.X, point.Y);
             var element = AutomationElement.FromPoint(location);
-            return Read(element, oneLine ? (Point?)location : null);
+            return Read(element, oneLine ? (Point?)location : null, point);
         }
         public Task<List<Target>> Snapshot(IntPtr window) => Run(() =>
         {
@@ -93,7 +97,7 @@ namespace EchoLen.Desktop
             return result.Where(t => !result.Any(p => p.Id != t.Id && p.Actionable && !t.Actionable &&
                 p.Text == t.Text && p.X <= t.X + 2 && p.Y <= t.Y + 2 && p.Right >= t.Right - 2 && p.Bottom >= t.Bottom - 2)).ToList();
         });
-        Target Read(AutomationElement element, Point? linePoint)
+        Target Read(AutomationElement element, Point? linePoint, Native.Point? pointer = null)
         {
             if (element == null) return null;
             var info = element.Current;
@@ -123,18 +127,33 @@ namespace EchoLen.Desktop
                     catch (InvalidOperationException) { if (string.IsNullOrWhiteSpace(text)) text = document.DocumentRange.GetText(1800); }
                     catch (NotSupportedException) { if (string.IsNullOrWhiteSpace(text)) text = document.DocumentRange.GetText(1800); }
                 }
-                else if (string.IsNullOrWhiteSpace(text)) text = document.DocumentRange.GetText(1800);
+                else if (info.ControlType == ControlType.Document || string.IsNullOrWhiteSpace(text))
+                {
+                    string body = document.DocumentRange.GetText(1800);
+                    if (!string.IsNullOrWhiteSpace(body)) text = body;
+                }
             }
             if (string.IsNullOrWhiteSpace(text) && info.ControlType == ControlType.Edit && element.TryGetCurrentPattern(ValuePattern.Pattern, out pattern))
                 text = ((ValuePattern)pattern).Current.Value;
-            if (info.ControlType == ControlType.Image && (string.IsNullOrWhiteSpace(text) ||
-                System.Text.RegularExpressions.Regex.IsMatch(text, @"\.(png|jpe?g|gif|webp|svg)(\?.*)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
-                text = "Unidentified image.";
+            bool image = info.ControlType == ControlType.Image;
+            bool asset = IsAssetName(text) && (image || info.ControlType == ControlType.Button || info.ControlType == ControlType.Hyperlink);
+            bool missing = string.IsNullOrWhiteSpace(text);
+            if (asset || (missing && (image || info.ControlType == ControlType.Document || info.ControlType == ControlType.Custom)))
+            {
+                string recognized = null;
+                if (RecognizePixels && pointer.HasValue)
+                {
+                    try { recognized = PointOcr.Read(rect, pointer.Value, linePoint.HasValue); }
+                    catch (Exception) { /* Keep accessible fallback when the local engine or capture is unavailable. */ }
+                }
+                text = !string.IsNullOrWhiteSpace(recognized) && !IsAssetName(recognized) ? recognized :
+                    asset && ReadAssetNames ? text : image || asset ? "Unidentified image." : "";
+            }
             text = Navigation.EnglishText(text, false);
             if (text.Length == 0) return null;
             var id = string.Join(".", element.GetRuntimeId()) + (hasLine ? ":line:" + Math.Round(rect.Y) : "");
             elements[id] = element;
-            return new Target { Id = id, Text = text, X = rect.X, Y = rect.Y, Width = rect.Width, Height = rect.Height, Actionable = actionable };
+            return new Target { Id = id, OriginalName = Navigation.EnglishText(info.Name, false), Text = text, X = rect.X, Y = rect.Y, Width = rect.Width, Height = rect.Height, Actionable = actionable };
         }
         public Task<Activation> Activate(Target target) => Run(() => ActivateCurrent(target));
 
@@ -153,7 +172,7 @@ namespace EchoLen.Desktop
             AutomationElement element;
             if (target == null || !elements.TryGetValue(target.Id, out element)) return new Activation { Message = "Point to an item or choose one with the arrow keys first." };
             var currentName = Navigation.EnglishText(element.Current.Name, false);
-            if (target.Actionable && currentName.Length > 0 && currentName != target.Text && !target.Id.Contains(":line:"))
+            if (target.Actionable && currentName.Length > 0 && currentName != target.OriginalName && !target.Id.Contains(":line:"))
                 return new Activation { Message = "The item changed. Select it again before activating." };
             var walker = TreeWalker.ControlViewWalker;
             for (int level = 0; element != null && level < 6; level++, element = walker.GetParent(element))

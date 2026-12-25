@@ -55,6 +55,9 @@ namespace EchoLen.Desktop
         }
         void LoadedWindow(object sender, RoutedEventArgs e)
         {
+            NamesBox.IsChecked = automation.ReadAssetNames = settings.ReadAssetNames;
+            OcrBox.IsChecked = automation.RecognizePixels = settings.RecognizePixels;
+            OcrStatus.Text = PointOcr.EnginePath() == null ? "Local OCR needs Tesseract with English language data. Install it and restart EchoLen." : "Local English OCR engine found.";
             EnglishBox.IsChecked = settings.EnglishOnly; HistoryBox.IsChecked = settings.AvoidRepeat;
             AlexBox.IsChecked = settings.AlexPrompts; UnitList.SelectedIndex = settings.OneLine ? 1 : 0;
             RateSlider.Value = settings.Rate; StartupBox.IsChecked = Settings.AutoStart;
@@ -386,6 +389,9 @@ namespace EchoLen.Desktop
         {
             if (!initialized) return;
             settings.EnglishOnly = EnglishBox.IsChecked == true; settings.AvoidRepeat = HistoryBox.IsChecked == true;
+            generation++; selected = null; selectedAt = null; pointRead = false; outline.Hide();
+            settings.ReadAssetNames = automation.ReadAssetNames = NamesBox.IsChecked == true;
+            settings.RecognizePixels = automation.RecognizePixels = OcrBox.IsChecked == true;
             settings.AlexPrompts = AlexBox.IsChecked == true; StopAudio(); history.Clear(); RefreshVoices(); Save();
         }
         void Save() { try { settings.Save(); } catch (Exception error) { StatusText.Text = "Could not save preferences: " + error.Message; } }

@@ -304,7 +304,9 @@ namespace EchoLen.Tests
                     Native.SetForegroundWindow(window);
                     await Task.Delay(400);
                     var keyboardImage = (await reader.Snapshot(window)).First(t => t.OriginalName == "scan_0137.avif");
-                    Check(keyboardImage.NeedsOcr && (await reader.ReadKeyboardTarget(keyboardImage, window)).Text.Contains("PRACTICE READING"), "Keyboard snapshot selection recognizes actual image without moving the mouse");
+                    var keyboardRecognition = await reader.ReadKeyboardTarget(keyboardImage, window);
+                    Console.WriteLine("Keyboard OCR: " + keyboardRecognition.Text);
+                    Check(keyboardImage.NeedsOcr && keyboardRecognition.Text.Contains("PRACTICE READING"), "Keyboard snapshot selection recognizes actual image without moving the mouse");
                     var recognized = await reader.AtPoint(imagePoint, false);
                     if (recognized?.Text != "PRACTICE READING")
                     {
@@ -361,9 +363,6 @@ namespace EchoLen.Tests
             stack.Children.Add(new RadioButton { Content = "Option Beta", GroupName = "quiz", Margin = new Thickness(8), FontSize = 20 });
             var text = new TextBox { Text = "Type here", Margin = new Thickness(8) };
             AutomationProperties.SetName(text, "Type here"); stack.Children.Add(text);
-            stack.Children.Add(new TextBox { Margin = new Thickness(8) });
-            var readOnly = new TextBox { Text = "Read only sample", IsReadOnly = true, Margin = new Thickness(8) };
-            AutomationProperties.SetName(readOnly, "Read only sample"); stack.Children.Add(readOnly);
             var password = new PasswordBox { Password = "secret-password", Margin = new Thickness(8) }; stack.Children.Add(password);
             var status = new TextBlock { Text = "Waiting" };
             var button = new Button { Content = "Open sample", Margin = new Thickness(8) };
@@ -393,7 +392,10 @@ namespace EchoLen.Tests
             stack.Children.Add(new Button { Content = "Download photo.png" });
             stack.Children.Add(new TextBlock { Text = "scan_002.png" });
             files.Items.Add(new ListBoxItem { Content = "holiday.jpg" });
-            app.Run(new Window { Title = "EchoLen UI Automation test fixture", Width = 600, Height = 680, Content = stack });
+            stack.Children.Add(new TextBox { Margin = new Thickness(8) });
+            var readOnly = new TextBox { Text = "Read only sample", IsReadOnly = true, Margin = new Thickness(8) };
+            AutomationProperties.SetName(readOnly, "Read only sample"); stack.Children.Add(readOnly);
+            app.Run(new Window { Title = "EchoLen UI Automation test fixture", Width = 600, Height = 580, Content = stack });
         }
     }
 }

@@ -41,6 +41,10 @@ namespace EchoLen.Tests
             Check(VoiceCommands.Parse("EchoLen delete everything", .95f, false, false) == null, "Unlisted speech never becomes arbitrary commands");
             Check(EchoLen.Desktop.Automation.IsAssetName("https://site.invalid/media/img.AVIF#preview"), "Identify AVIF URLs with fragments");
             Check(!EchoLen.Desktop.Automation.IsAssetName("Open the image to review your answer"), "Keep meaningful button names");
+            const string rows = "5\t1\t1\t1\t1\t1\t5\t2\t80\t12\t98\tMercury\n5\t1\t1\t1\t2\t1\t5\t25\t80\t12\t98\tVenus";
+            Check(PointOcr.SelectText(rows, true, 10, 10) == "Mercury", "Two recognized rows: pointer on first reads first");
+            Check(PointOcr.SelectText(rows, true, 10, 30) == "Venus", "Pointer on second reads second");
+            Check(PointOcr.SelectText(rows, false, 10, 30) == "Mercury Venus", "Item mode keeps all recognized lines");
             var grammar = new System.Speech.Recognition.Grammar(VoiceNavigator.BuildGrammar(new System.Globalization.CultureInfo("en-US")));
             Check(grammar != null, "English command grammar compiles without a microphone");
             Check(!KeyboardPolicy.Capture(0x28, false, false, false, true), "Hover mode leaves ordinary arrows alone");
@@ -241,7 +245,10 @@ namespace EchoLen.Tests
                     await Task.Delay(200);
                     var changed = await reader.Snapshot(window);
                     Check(changed.Any(t => t.Text == "Sample opened"), "Button visibly performed its action");
-                    var image = changed.First(t => t.Text == "Unidentified image.");
+                    Check(changed.Any(t => t.Text == "Download photo.png"), "Action label ending in an image extension remains readable");
+                    Check(changed.Any(t => t.OriginalName == "scan_002.png" && t.Text == "Unidentified image."), "Standalone filename exposed as plain text is filtered");
+                    Check(changed.Any(t => t.Text == "holiday.jpg"), "Filename in a list stays available");
+                    var image = changed.First(t => t.OriginalName == "scan_0137.avif");
                     var imagePoint = new Native.Point { X = (int)image.Cx, Y = (int)image.Cy };
                     reader.ReadAssetNames = true;
                     Check((await reader.AtPoint(imagePoint, false)).Text == "scan_0137.avif", "Explicit filename preference reads original label");
@@ -255,6 +262,10 @@ namespace EchoLen.Tests
                         Console.WriteLine("Fixture OCR: engine=" + PointOcr.EnginePath() + " result=" + raw + " reader=" + recognized?.Text);
                     }
                     Check(recognized?.Text.Contains("PRACTICE READING") == true, "Local OCR reads text from actual image pixels");
+                    var firstLine = new Native.Point { X = (int)image.X + 40, Y = (int)image.Y + 14 };
+                    Check((await reader.AtPoint(firstLine, true)).Text == "PRACTICE READING", "Pointer on first of two image rows reads only first row");
+                    var secondLine = new Native.Point { X = firstLine.X, Y = (int)image.Y + 38 };
+                    Check((await reader.AtPoint(secondLine, true)).Text == "SECOND ANSWER", "Pointer on second image row reads only second row");
                     reader.RecognizePixels = false;
                     await PointingChecks(reader, window);
                     await NativeMouseChecks(reader, window);
@@ -312,11 +323,12 @@ namespace EchoLen.Tests
             var pixels = new System.Windows.Media.Imaging.BitmapImage();
             using (var sample = new System.Drawing.Bitmap(380, 52))
             using (var g = System.Drawing.Graphics.FromImage(sample))
-            using (var font = new System.Drawing.Font("Arial", 24))
+            using (var font = new System.Drawing.Font("Arial", 15))
             using (var stream = new System.IO.MemoryStream())
             {
                 g.Clear(System.Drawing.Color.White);
-                g.DrawString("PRACTICE READING", font, System.Drawing.Brushes.Black, 6, 3);
+                g.DrawString("PRACTICE READING", font, System.Drawing.Brushes.Black, 6, 1);
+                g.DrawString("SECOND ANSWER", font, System.Drawing.Brushes.Black, 6, 26);
                 sample.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
                 stream.Position = 0;
                 pixels.BeginInit(); pixels.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
@@ -325,7 +337,10 @@ namespace EchoLen.Tests
             var picture = new Image { Source = pixels, Width = 380, Height = 52 };
             AutomationProperties.SetName(picture, "scan_0137.avif");
             stack.Children.Add(picture);
-            app.Run(new Window { Title = "EchoLen UI Automation test fixture", Width = 600, Height = 500, Content = stack });
+            stack.Children.Add(new Button { Content = "Download photo.png" });
+            stack.Children.Add(new TextBlock { Text = "scan_002.png" });
+            files.Items.Add(new ListBoxItem { Content = "holiday.jpg" });
+            app.Run(new Window { Title = "EchoLen UI Automation test fixture", Width = 600, Height = 580, Content = stack });
         }
     }
 }

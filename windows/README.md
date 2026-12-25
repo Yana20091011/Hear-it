@@ -1,4 +1,4 @@
-# EchoLen Desktop 2.2.0 preview
+# EchoLen Desktop 2.2.1 preview
 
 Windows 10/11 x64 accessibility reader. Targets .NET Framework 4.8; uses WPF,
 Windows UI Automation and System.Speech, without external NuGet dependencies.

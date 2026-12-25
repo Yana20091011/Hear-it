@@ -17,10 +17,45 @@ namespace EchoLen.Desktop
             return folders.Where(Path.IsPathRooted).Select(p => Path.Combine(p, "tesseract.exe")).FirstOrDefault(File.Exists);
         }
 
+        internal static string EngineStatus()
+        {
+            string exe = EnginePath();
+            if (exe == null) return "Local OCR needs Tesseract with English language data.";
+            try
+            {
+                using (var proc = Process.Start(new ProcessStartInfo(exe, "--list-langs")
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true }))
+                {
+                    var output = proc.StandardOutput.ReadToEndAsync();
+                    var error = proc.StandardError.ReadToEndAsync();
+                    if (!proc.WaitForExit(1900)) { proc.Kill(); return "OCR engine check timed out."; }
+                    if (proc.ExitCode != 0) return "OCR engine could not list its languages.";
+                    return (output.Result + "\n" + error.Result).Split('\n').Any(line => line.Trim() == "eng")
+                        ? "Local English OCR is ready." : "English OCR data is missing. Install eng.traineddata.";
+                }
+            }
+            catch (Exception) { return "OCR engine could not be started."; }
+        }
+
+        internal static string SelectText(string tsv, bool oneLine, int x, int y)
+        {
+            var words = tsv.Split('\n').Select(row => row.TrimEnd('\r').Split(new[] { '\t' }, 12))
+                .Where(c => c.Length == 12 && c[0] == "5" && !string.IsNullOrWhiteSpace(c[11]))
+                .Select(c => new { Key = string.Join(".", c.Skip(1).Take(4)), Text = c[11],
+                    Left = int.Parse(c[6]), Top = int.Parse(c[7]), Width = int.Parse(c[8]), Height = int.Parse(c[9]) });
+            var lines = words.GroupBy(w => w.Key).Select(g => new { Text = string.Join(" ", g.Select(w => w.Text)),
+                Top = g.Min(w => w.Top), Bottom = g.Max(w => w.Top + w.Height),
+                Left = g.Min(w => w.Left), Right = g.Max(w => w.Left + w.Width) }).ToList();
+            if (!oneLine) return string.Join(" ", lines.Select(l => l.Text));
+            return lines.OrderBy(l => Math.Max(0, Math.Max(l.Top - y, y - l.Bottom)))
+                .ThenBy(l => Math.Max(0, Math.Max(l.Left - x, x - l.Right)))
+                .ThenBy(l => Math.Abs(l.Top + l.Bottom - y * 2)).FirstOrDefault()?.Text;
+        }
+
         internal static string Read(System.Windows.Rect bounds, Native.Point point, bool oneLine)
         {
             string exe = EnginePath();
-            if (exe == null) return null;
+            if (exe == null) throw new InvalidOperationException("Text recognition is unavailable. Install Tesseract OCR.");
             int height = oneLine ? 60 : 260;
             var area = Rectangle.Intersect(Screen.FromPoint(new Point(point.X, point.Y)).Bounds,
                 new Rectangle(point.X - 460, point.Y - height / 2, 920, height));
@@ -37,17 +72,17 @@ namespace EchoLen.Desktop
                     using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                         bitmap.Save(file, ImageFormat.Png);
                 }
-                using (var proc = Process.Start(new ProcessStartInfo(exe, "\"" + path + "\" stdout -l eng --psm 6")
+                using (var proc = Process.Start(new ProcessStartInfo(exe, "\"" + path + "\" stdout -l eng --psm 6 -c tessedit_create_tsv=1")
                 { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true }))
                 {
                     var output = proc.StandardOutput.ReadToEndAsync();
                     var errors = proc.StandardError.ReadToEndAsync();
-                    if (!proc.WaitForExit(1900)) { proc.Kill(); proc.WaitForExit(); return null; }
+                    if (!proc.WaitForExit(1900)) { proc.Kill(); proc.WaitForExit(); throw new TimeoutException("Text recognition timed out. Move away and point here again."); }
                     var diagnostic = errors.GetAwaiter().GetResult();
-                    if (proc.ExitCode != 0) throw new InvalidOperationException("OCR failed: " + diagnostic);
-                    var lines = output.GetAwaiter().GetResult().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-                    if (lines.Length == 0) return null;
-                    return oneLine ? lines[lines.Length / 2] : string.Join(" ", lines);
+                    if (proc.ExitCode != 0) throw new InvalidOperationException(
+                        diagnostic.IndexOf("eng.traineddata", StringComparison.OrdinalIgnoreCase) >= 0 ?
+                        "English OCR data could not be loaded." : "The text recognition engine failed.");
+                    return SelectText(output.Result, oneLine, point.X - area.Left, point.Y - area.Top);
                 }
             }
             finally { File.Delete(path); }

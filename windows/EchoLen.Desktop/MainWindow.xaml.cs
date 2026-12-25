@@ -57,7 +57,9 @@ namespace EchoLen.Desktop
         {
             NamesBox.IsChecked = automation.ReadAssetNames = settings.ReadAssetNames;
             OcrBox.IsChecked = automation.RecognizePixels = settings.RecognizePixels;
-            OcrStatus.Text = PointOcr.EnginePath() == null ? "Local OCR needs Tesseract with English language data. Install it and restart EchoLen." : "Local English OCR engine found.";
+            OcrStatus.Text = "Checking local OCR languages…";
+            Task.Run(PointOcr.EngineStatus).ContinueWith(t => Dispatcher.BeginInvoke(new Action(() => OcrStatus.Text = t.Result)),
+                TaskContinuationOptions.OnlyOnRanToCompletion);
             EnglishBox.IsChecked = settings.EnglishOnly; HistoryBox.IsChecked = settings.AvoidRepeat;
             AlexBox.IsChecked = settings.AlexPrompts; UnitList.SelectedIndex = settings.OneLine ? 1 : 0;
             RateSlider.Value = settings.Rate; StartupBox.IsChecked = Settings.AutoStart;
@@ -166,7 +168,14 @@ namespace EchoLen.Desktop
                 selected = target; selectedAt = point;
                 outline.Mark(target); ReadSelected(false);
             }
-            catch (Exception error) { StatusText.Text = ReadableError(error); }
+            catch (Exception error)
+            {
+                if (version == generation && hover && !closing)
+                {
+                    StatusText.Text = ReadableError(error);
+                    if (settings.RecognizePixels) Say(StatusText.Text);
+                }
+            }
             finally { querying = false; }
         }
         async Task<T> WithTimeout<T>(Task<T> work)

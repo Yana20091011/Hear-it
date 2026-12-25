@@ -1,4 +1,4 @@
-EchoLen Desktop 2.2.0 — Windows preview
+EchoLen Desktop 2.2.1 — Windows preview
 
 1. Extract the whole ZIP to a permanent folder. Open EchoLen-Desktop.exe.
    Windows 10/11 x64 and .NET Framework 4.8 are required. No administrator

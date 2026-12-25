@@ -25,6 +25,24 @@ namespace EchoLen.Desktop
         internal static bool IsAssetName(string value) => System.Text.RegularExpressions.Regex.IsMatch((value ?? "").Trim(),
             @"(?:^|[/\\])[^/\\]*\.(?:png|jpe?g|jfif|gif|webp|svgz?|ico|bmp|tiff?|avif|heic|heif)(?:[?#].*)?$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        static bool FilenameLabel(AutomationElement element, ControlType type, string text)
+        {
+            if (!IsAssetName(text)) return false;
+            if (type == ControlType.Image) return true;
+            if (type != ControlType.Button && type != ControlType.Hyperlink && type != ControlType.Text) return false;
+            // A phrase ending in an extension can be a full instruction, e.g. "Download photo.png".
+            if (text.Trim().Any(char.IsWhiteSpace)) return false;
+            var parent = element;
+            for (int depth = 0; depth < 8; depth++)
+            {
+                parent = TreeWalker.ControlViewWalker.GetParent(parent);
+                if (parent == null) break;
+                var kind = parent.Current.ControlType;
+                if (kind == ControlType.ListItem || kind == ControlType.TreeItem || kind == ControlType.DataItem) return false;
+                if (kind == ControlType.Window || kind == ControlType.Document) break;
+            }
+            return true;
+        }
         int busy;
         bool disposed;
         public Automation()
@@ -136,18 +154,21 @@ namespace EchoLen.Desktop
             if (string.IsNullOrWhiteSpace(text) && info.ControlType == ControlType.Edit && element.TryGetCurrentPattern(ValuePattern.Pattern, out pattern))
                 text = ((ValuePattern)pattern).Current.Value;
             bool image = info.ControlType == ControlType.Image;
-            bool asset = IsAssetName(text) && (image || info.ControlType == ControlType.Button || info.ControlType == ControlType.Hyperlink);
+            bool asset = FilenameLabel(element, info.ControlType, text);
             bool missing = string.IsNullOrWhiteSpace(text);
             if (asset || (missing && (image || info.ControlType == ControlType.Document || info.ControlType == ControlType.Custom)))
             {
-                string recognized = null;
+                string recognized = null, notice = null;
                 if (RecognizePixels && pointer.HasValue)
                 {
                     try { recognized = PointOcr.Read(rect, pointer.Value, linePoint.HasValue); }
-                    catch (Exception) { /* Keep accessible fallback when the local engine or capture is unavailable. */ }
+                    catch (TimeoutException e) { notice = e.Message; }
+                    catch (InvalidOperationException e) { notice = e.Message; }
+                    catch (Exception) { notice = "Screen text could not be captured or recognized."; }
+                    if (string.IsNullOrWhiteSpace(recognized) && notice == null) notice = "No readable text found here.";
                 }
                 text = !string.IsNullOrWhiteSpace(recognized) && !IsAssetName(recognized) ? recognized :
-                    asset && ReadAssetNames ? text : image || asset ? "Unidentified image." : "";
+                    asset && ReadAssetNames ? (notice == null ? text : text + ". " + notice) : notice ?? (image || asset ? "Unidentified image." : "");
             }
             text = Navigation.EnglishText(text, false);
             if (text.Length == 0) return null;

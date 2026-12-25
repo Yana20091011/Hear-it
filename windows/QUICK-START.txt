@@ -1,4 +1,4 @@
-EchoLen Desktop 2.3.0 — Windows preview
+EchoLen Desktop 2.4.0 — Windows preview
 
 1. Extract the whole ZIP to a permanent folder. Open EchoLen-Desktop.exe.
    Windows 10/11 x64 and .NET Framework 4.8 are required. No administrator
@@ -8,13 +8,17 @@ EchoLen Desktop 2.3.0 — Windows preview
    hear the item. Clicks, double-clicks, taskbar and screenshots work normally.
 3. F8 enters keyboard reading in the current application. Arrow keys select
    and read, Enter uses the selected control's available native action.
+   F5 jumps to the next visible editable text field (customize in F6 settings).
    Enter on an editable text field leaves reading navigation so you can type.
+   Rapid arrow presses interrupt speech and read the final settled selection.
+   Alt+Tab remembers the last keyboard item for each window when still valid.
+   This is window-level memory, not separate memory for every browser tab.
 4. Esc pauses pointing and keyboard reading. All ordinary keys are restored.
    F9 stops speech. F10 repeats. F6 opens EchoLen settings.
 5. To resume pointing, use Start pointing in the EchoLen window.
 6. Start after I sign in to Windows is optional. Check the box after putting
    the app in its permanent folder. Uncheck it before moving/deleting the app.
-   On future sign-ins EchoLen starts in the tray with a spoken welcome.
+   On future sign-ins EchoLen starts in the tray with a short spoken welcome after the first launch.
 
 Voices and reading
 - English-only is on by default. Only installed English Windows voices are

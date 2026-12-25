@@ -14,6 +14,8 @@ namespace EchoLen.Desktop
         public bool RecognizePixels { get; set; }
         public bool OneLine { get; set; } = true;
         public int Rate { get; set; }
+        public int InputKey { get; set; }
+        public bool WelcomeSeen { get; set; }
         public string Voice { get; set; }
         static string PathName => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EchoLen", "desktop-settings.json");
         public static Settings Load()

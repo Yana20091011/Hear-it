@@ -18,6 +18,8 @@ namespace EchoLen.Desktop
     {
         readonly Settings settings = Settings.Load();
         readonly ReadingHistory history = new ReadingHistory();
+        readonly WindowPositions positions = new WindowPositions();
+        readonly DispatcherTimer selectionSpeech = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(160) };
         readonly Automation automation = new Automation();
         readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         readonly Outline outline = new Outline();
@@ -42,7 +44,7 @@ namespace EchoLen.Desktop
             get => speechActive;
             set { speechActive = value; voiceNavigator?.SetOutput(value); }
         }
-        bool readingPassage;
+        bool readingPassage, suppressSelectionSpeech;
         long generation, voiceGeneration;
         string lastReading, lastHistoryKey;
         string stateMessage;
@@ -62,6 +64,14 @@ namespace EchoLen.Desktop
                 TaskContinuationOptions.OnlyOnRanToCompletion);
             EnglishBox.IsChecked = settings.EnglishOnly; HistoryBox.IsChecked = settings.AvoidRepeat;
             AlexBox.IsChecked = settings.AlexPrompts; UnitList.SelectedIndex = settings.OneLine ? 1 : 0;
+            InputKeyList.ItemsSource = InputShortcut.Keys.Select(InputShortcut.Label).ToList();
+            InputKeyList.SelectedIndex = Array.IndexOf(InputShortcut.Keys, InputShortcut.Normalize(settings.InputKey));
+            selectionSpeech.Tick += (s, a) =>
+            {
+                selectionSpeech.Stop();
+                if (!closing && !suppressSelectionSpeech && navigating && !querying && pendingInputs.Count == 0 && selected != null &&
+                    !selectedAt.HasValue && Native.GetForegroundWindow() == targetWindow) ReadSelected(false);
+            };
             RateSlider.Value = settings.Rate; StartupBox.IsChecked = Settings.AutoStart;
             speaker = new Speaker(Dispatcher);
             speaker.Error += message => { speaking = false; outputEnded = DateTime.UtcNow; history.Cancel(); StatusText.Text = message; };
@@ -93,7 +103,9 @@ namespace EchoLen.Desktop
             tray.ContextMenuStrip = menu; tray.DoubleClick += (s, a) => ShowPanel();
             initialized = true; timer.Tick += Tick; timer.Start();
             Native.GetCursorPos(out lastPoint); RefreshStatus();
-            Say("EchoLen is ready. Point and pause to hear an item. Press F7 to enable voice navigation, or F8 for keyboard navigation. Escape pauses the reader and turns off the microphone. F6 opens settings.");
+            Say(settings.WelcomeSeen ? "EchoLen ready. F8 to navigate." :
+                "EchoLen is ready. Point and pause to hear an item. Press F7 to enable voice navigation, or F8 for keyboard navigation. Escape pauses the reader and turns off the microphone. F6 opens settings.");
+            if (!settings.WelcomeSeen) { settings.WelcomeSeen = true; Save(); }
             holdHover = true;
             if (background) Hide();
         }
@@ -109,7 +121,7 @@ namespace EchoLen.Desktop
         }
         bool CaptureKey(int key)
         {
-            return KeyboardPolicy.Capture(key, false, Native.OwnWindow(Native.GetForegroundWindow()), navigating, hover, voiceNavigator?.Enabled == true);
+            return KeyboardPolicy.Capture(key, false, Native.OwnWindow(Native.GetForegroundWindow()), navigating, hover, voiceNavigator?.Enabled == true, settings.InputKey);
         }
         void HandleKey(int key)
         {
@@ -124,7 +136,8 @@ namespace EchoLen.Desktop
                 case 0x1b: Pause(); return;
                 case 0x0d: if (navigating) ActivateSelected(); return;
             }
-            if (navigating) Move(key == 0x25 ? "Left" : key == 0x26 ? "Up" : key == 0x27 ? "Right" : "Down");
+            if (navigating && key == InputShortcut.Normalize(settings.InputKey)) { Move("Input"); return; }
+            if (navigating && key >= 0x25 && key <= 0x28) Move(key == 0x25 ? "Left" : key == 0x26 ? "Up" : key == 0x27 ? "Right" : "Down");
         }
         async void Tick(object sender, EventArgs e)
         {
@@ -133,8 +146,7 @@ namespace EchoLen.Desktop
             if (active != IntPtr.Zero && !Native.OwnWindow(active))
             {
                 lastExternalWindow = active;
-                if (navigating && !selectedAt.HasValue && targetWindow != active)
-                { generation++; targetWindow = active; selected = null; items.Clear(); outline.Hide(); StopAudio(); }
+                if (navigating && targetWindow != active) ChangeWindow(active);
             }
             Native.Point point; if (!Native.GetCursorPos(out point)) return;
             bool dragging = Native.MouseButtonDown();
@@ -210,24 +222,57 @@ namespace EchoLen.Desktop
             pendingInputs.Resume(() => querying);
         }
 
+        void ChangeWindow(IntPtr active)
+        {
+            generation++; pendingInputs.Clear(); targetWindow = active; selected = null; selectedAt = null;
+            items.Clear(); outline.Hide(); StopAudio(); holdHover = true;
+            if (positions.Has(active)) RestoreWindow(active);
+        }
+
+        async void RestoreWindow(IntPtr active)
+        {
+            if (WaitForQuery(() => RestoreWindow(active))) return;
+            long version = generation; querying = true;
+            try
+            {
+                var fresh = await WithTimeout(automation.Snapshot(active));
+                if (version != generation || !navigating || Native.GetForegroundWindow() != active) return;
+                items = fresh;
+                selected = positions.Restore(active, items);
+                if (selected != null)
+                {
+                    outline.Mark(selected);
+                    var label = Navigation.EnglishText(selected.Text, settings.EnglishOnly);
+                    CurrentText.Text = label;
+                    if (!suppressSelectionSpeech && pendingInputs.Count == 0)
+                        Say("Resumed. " + (label.Length > 120 ? label.Substring(0, 120) + ". F10 repeats." : label));
+                }
+                else if (pendingInputs.Count == 0) Say("The previous item is no longer visible. Choose an item with the arrows.");
+            }
+            catch (Exception error)
+            {
+                if (version == generation && Native.GetForegroundWindow() == active)
+                { positions.Forget(active); if (pendingInputs.Count == 0) Say(ReadableError(error)); }
+            }
+            finally { FinishQuery(); }
+        }
+
         async void Move(string direction)
         {
-            if (WaitForQuery(() => Move(direction))) return;
             var active = Native.GetForegroundWindow();
-            if (Native.OwnWindow(active)) return;
-            if (targetWindow != active)
-            {
-                generation++; targetWindow = active;
-                if (!selectedAt.HasValue) selected = null;
-            }
+            if (Native.OwnWindow(active) || active == IntPtr.Zero || !navigating) return;
+            if (targetWindow != active) ChangeWindow(active);
+            // Cancel the previous utterance immediately, including a deferred selection.
+            StopAudio(); suppressSelectionSpeech = false; holdHover = true;
+            if (WaitForQuery(() => Move(direction))) return;
             // A stationary pointer must not take back a keyboard or voice selection.
             holdHover = true;
             long version = generation; querying = true;
             try
             {
                 items = await WithTimeout(automation.Snapshot(targetWindow));
-                if (version != generation || !navigating) return;
-                var origin = items.FirstOrDefault(t => t.Id == selected?.Id);
+                if (version != generation || !navigating || Native.GetForegroundWindow() != active) return;
+                var origin = items.FirstOrDefault(t => t.Id == selected?.Id && t.OriginalName == selected.OriginalName);
                 if (origin == null && selectedAt.HasValue)
                 {
                     // Line targets and child labels can have a different ID than the snapshot item.
@@ -237,15 +282,15 @@ namespace EchoLen.Desktop
                 }
                 if (selected != null && origin == null && !selectedAt.HasValue)
                 {
-                    pendingInputs.Clear(); selected = null; outline.Hide();
+                    pendingInputs.Clear(); positions.Forget(active); selected = null; outline.Hide();
                     Say("The page changed. Choose the item again."); return;
                 }
-                var next = Navigation.Next(items, origin, direction);
+                var next = direction == "Input" ? Navigation.NextEditable(items, origin) : Navigation.Next(items, origin, direction);
                 if (next == null)
                 {
                     pendingInputs.Clear();
                     if (items.Count == 0) Prompt("empty", "No readable text found.");
-                    else Say("No further item in that direction.");
+                    else Say(direction == "Input" ? "No further visible text field. Scroll or select an earlier item." : "No further item in that direction.");
                     return;
                 }
                 if (next.NeedsOcr)
@@ -254,10 +299,13 @@ namespace EchoLen.Desktop
                     next = await WithTimeout(automation.ReadKeyboardTarget(next, active));
                 }
                 if (version != generation || !navigating || Native.GetForegroundWindow() != active)
-                { pendingInputs.Clear(); return; }
-                selectedAt = null; selected = next; outline.Mark(next); ReadSelected(false); RefreshStatus();
+                { return; }
+                selectedAt = null; selected = next; positions.Remember(active, next); outline.Mark(next);
+                CurrentText.Text = Navigation.EnglishText(next.Text, settings.EnglishOnly);
+                // Each move commits its target, but only the settled final target speaks.
+                selectionSpeech.Stop(); if (!suppressSelectionSpeech) selectionSpeech.Start(); RefreshStatus();
             }
-            catch (Exception error) { pendingInputs.Clear(); selected = null; outline.Hide(); if (version == generation) Say(ReadableError(error)); }
+            catch (Exception error) { if (version == generation) { pendingInputs.Clear(); positions.Forget(active); selected = null; outline.Hide(); Say(ReadableError(error)); } }
             finally { FinishQuery(); }
         }
         void ReadSelected(bool force)
@@ -284,6 +332,7 @@ namespace EchoLen.Desktop
         }
         async void ActivateSelected()
         {
+            selectionSpeech.Stop();
             if (WaitForQuery(ActivateSelected)) return;
             if (selected == null) { Say("Point and pause on an item, or choose one with the arrow keys."); return; }
             var point = selectedAt;
@@ -303,7 +352,7 @@ namespace EchoLen.Desktop
                 pendingInputs.Clear();
                 if (result.Success)
                 {
-                    outline.Hide(); selected = null; selectedAt = null; items.Clear();
+                    positions.Forget(targetWindow); outline.Hide(); selected = null; selectedAt = null; items.Clear();
                     if (result.Typing)
                     {
                         navigating = false; hover = false; generation++; history.Clear();
@@ -320,6 +369,7 @@ namespace EchoLen.Desktop
         }
         void StopAudio()
         {
+            selectionSpeech.Stop();
             voiceGeneration++; history.Cancel(); speaking = false; readingPassage = false;
             outputEnded = DateTime.UtcNow;
             promptPlayer.Stop(); speaker?.Stop();
@@ -345,13 +395,13 @@ namespace EchoLen.Desktop
         void Pause(bool disableMicrophone = true)
         {
             if (disableMicrophone) voiceNavigator?.Disable();
-            generation++; navigating = hover = false; selected = null; selectedAt = null; items.Clear();
+            generation++; pendingInputs.Clear(); positions.Clear(); navigating = hover = false; selected = null; selectedAt = null; items.Clear();
             history.Clear(); StopAudio(); outline.Hide(); RefreshStatus();
             Say("Reader paused.");
         }
         void ToggleHover(object sender, RoutedEventArgs e)
         {
-            generation++; hover = !hover; navigating = false; selected = null; selectedAt = null;
+            generation++; pendingInputs.Clear(); positions.Clear(); hover = !hover; navigating = false; selected = null; selectedAt = null;
             history.Clear(); StopAudio(); outline.Hide(); pointRead = false; holdHover = true; RefreshStatus();
             Say(hover ? "Point to read is on. Move the pointer and pause to hear an item. Clicks work normally." : "Point to read is off.");
         }
@@ -362,7 +412,7 @@ namespace EchoLen.Desktop
         }
         void StartKeyboard(bool announce, bool keepPointedItem = false)
         {
-            generation++; navigating = true; holdHover = true;
+            generation++; pendingInputs.Clear(); positions.Clear(); navigating = true; holdHover = true;
             if (!keepPointedItem || !selectedAt.HasValue) { selected = null; selectedAt = null; }
             items.Clear();
             history.Clear(); outline.Hide();
@@ -374,7 +424,7 @@ namespace EchoLen.Desktop
                 else { Hide(); targetWindow = Native.GetForegroundWindow(); }
             }
             RefreshStatus();
-            if (announce) Say("Keyboard reading is on. Use the arrows to choose an item. Press Enter to activate. F10 repeats. Escape exits. Press Enter on a text field to type.");
+            if (announce) Say("Keyboard reading is on. Use the arrows to choose an item. Press Enter to activate. F10 repeats. Escape exits. Press Enter on a text field to type." + (InputShortcut.Normalize(settings.InputKey) == -1 ? "" : " " + InputShortcut.Label(settings.InputKey) + " jumps to the next text field."));
         }
         void ToggleVoiceNavigation(object sender, RoutedEventArgs e)
         {
@@ -413,9 +463,11 @@ namespace EchoLen.Desktop
                     break;
             }
         }
-        void StopVoice(object sender, RoutedEventArgs e) { StopAudio(); holdHover = true; RefreshStatus(); }
+        void StopVoice(object sender, RoutedEventArgs e) { suppressSelectionSpeech = true; pendingInputs.Clear(); StopAudio(); holdHover = true; RefreshStatus(); }
         void Repeat(object sender, RoutedEventArgs e)
         {
+            selectionSpeech.Stop();
+            if (WaitForQuery(() => Repeat(sender, e))) return;
             if (selected != null) ReadSelected(true);
             else Say(lastReading ?? stateMessage ?? "EchoLen is ready. Press F8 to begin.");
         }
@@ -426,13 +478,19 @@ namespace EchoLen.Desktop
         }
         void RateChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         { if (initialized) { settings.Rate = (int)RateSlider.Value; Save(); } }
+        void InputKeyChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!initialized || InputKeyList.SelectedIndex < 0) return;
+            settings.InputKey = InputShortcut.Keys[InputKeyList.SelectedIndex]; Save();
+            Say(settings.InputKey == -1 ? "Next text field shortcut disabled." : InputShortcut.Label(settings.InputKey) + " jumps to the next visible text field in keyboard mode.");
+        }
         void UnitChanged(object sender, SelectionChangedEventArgs e)
         { if (initialized) { settings.OneLine = UnitList.SelectedIndex == 1; pointRead = false; Save(); } }
         void SaveOptions(object sender, RoutedEventArgs e)
         {
             if (!initialized) return;
             settings.EnglishOnly = EnglishBox.IsChecked == true; settings.AvoidRepeat = HistoryBox.IsChecked == true;
-            generation++; selected = null; selectedAt = null; pointRead = false; outline.Hide();
+            generation++; pendingInputs.Clear(); positions.Clear(); selected = null; selectedAt = null; pointRead = false; outline.Hide();
             settings.ReadAssetNames = automation.ReadAssetNames = NamesBox.IsChecked == true;
             settings.RecognizePixels = automation.RecognizePixels = OcrBox.IsChecked == true;
             settings.AlexPrompts = AlexBox.IsChecked == true; StopAudio(); history.Clear(); RefreshVoices(); Save();
@@ -446,7 +504,7 @@ namespace EchoLen.Desktop
         }
         void ShowPanel() { Show(); WindowState = WindowState.Normal; Activate(); }
         void HideWindow(object sender, RoutedEventArgs e) => Hide();
-        void Help(object sender, RoutedEventArgs e) => Say("Point and pause to hear an item. Mouse clicks work normally. F7 enables voice navigation. F8 starts keyboard reading. Arrows choose an item, Enter activates it, and Escape pauses reading and turns off the microphone. F9 stops speech. F10 repeats. F6 opens settings. Press Enter on a text field to type. Windows shortcuts and screenshots work normally.");
+        void Help(object sender, RoutedEventArgs e) => Say("Point and pause to hear an item. Mouse clicks work normally. F7 enables voice navigation. F8 starts keyboard reading. Arrows choose an item, Enter activates it, and Escape pauses reading and turns off the microphone. F9 stops speech. F10 repeats. F6 opens settings. Press Enter on a text field to type. Windows shortcuts and screenshots work normally." + (InputShortcut.Normalize(settings.InputKey) == -1 ? "" : " " + InputShortcut.Label(settings.InputKey) + " jumps to the next visible text field."));
         void CloseWindow(object sender, CancelEventArgs e)
         {
             if (!closing) { e.Cancel = true; Hide(); return; }

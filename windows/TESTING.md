@@ -39,3 +39,10 @@ overlap policy, F7 capture and grammar compilation are checked automatically.
 The actual panel must begin with the microphone off. Live microphone recognition,
 accents, acoustic feedback and missing-device behavior have NOT been tested
 on a user's Windows computer. CI does not enable or record a microphone.
+
+Version 2.4 adds shortcut policy, editable-field discovery (including empty
+fields and read-only exclusion), and remembered-window identity checks.
+Manually verify fast arrow bursts, F5 followed by Enter and ordinary typing,
+F9 during a slow navigation query, and Alt+Tab resuming the expected item.
+The browser's F5 refresh is intercepted only in keyboard navigation mode when
+F5 is assigned to next field. Choose another key or Disabled in settings.

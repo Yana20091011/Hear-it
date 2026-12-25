@@ -115,6 +115,16 @@ namespace EchoLen.Desktop
             return result.Where(t => !result.Any(p => p.Id != t.Id && p.Actionable && !t.Actionable &&
                 p.Text == t.Text && p.X <= t.X + 2 && p.Y <= t.Y + 2 && p.Right >= t.Right - 2 && p.Bottom >= t.Bottom - 2)).ToList();
         });
+        static bool IsEditable(AutomationElement element)
+        {
+            var info = element.Current;
+            if (info.ControlType != ControlType.Edit || !info.IsEnabled || !info.IsKeyboardFocusable || info.IsPassword) return false;
+            if (element.TryGetCurrentPattern(ValuePattern.Pattern, out var value))
+                return !((ValuePattern)value).Current.IsReadOnly;
+            if (element.TryGetCurrentPattern(TextPattern.Pattern, out var text))
+                return Equals(((TextPattern)text).DocumentRange.GetAttributeValue(TextPattern.IsReadOnlyAttribute), false);
+            return false;
+        }
         Target Read(AutomationElement element, Point? linePoint, Native.Point? pointer = null)
         {
             if (element == null) return null;
@@ -123,6 +133,7 @@ namespace EchoLen.Desktop
             var rect = info.BoundingRectangle;
             if (rect.IsEmpty || rect.Width < 2 || rect.Height < 2) return null;
             bool hasLine = false;
+            bool editable = IsEditable(element);
             string text = info.Name ?? "";
             object pattern;
             bool actionable = element.TryGetCurrentPattern(InvokePattern.Pattern, out pattern) ||
@@ -153,6 +164,7 @@ namespace EchoLen.Desktop
             }
             if (string.IsNullOrWhiteSpace(text) && info.ControlType == ControlType.Edit && element.TryGetCurrentPattern(ValuePattern.Pattern, out pattern))
                 text = ((ValuePattern)pattern).Current.Value;
+            if (editable && string.IsNullOrWhiteSpace(text)) text = "Text field";
             bool image = info.ControlType == ControlType.Image;
             bool asset = FilenameLabel(element, info.ControlType, text);
             bool missing = string.IsNullOrWhiteSpace(text);
@@ -175,7 +187,7 @@ namespace EchoLen.Desktop
             if (text.Length == 0) return null;
             var id = string.Join(".", element.GetRuntimeId()) + (hasLine ? ":line:" + Math.Round(rect.Y) : "");
             elements[id] = element;
-            return new Target { Id = id, OriginalName = Navigation.EnglishText(info.Name, false), Text = text, X = rect.X, Y = rect.Y, Width = rect.Width, Height = rect.Height, Actionable = actionable, NeedsOcr = RecognizePixels && needsOcr };
+            return new Target { Id = id, OriginalName = Navigation.EnglishText(info.Name, false), Text = text, X = rect.X, Y = rect.Y, Width = rect.Width, Height = rect.Height, Actionable = actionable, Editable = editable, NeedsOcr = RecognizePixels && needsOcr };
         }
         public Task<Target> ReadKeyboardTarget(Target target, IntPtr window) => Run(() =>
         {
@@ -217,6 +229,8 @@ namespace EchoLen.Desktop
                 if (!current.IsEnabled || current.IsOffscreen) return new Activation { Message = "This item is unavailable. Select it again." };
                 if (current.ControlType == ControlType.Window || current.ProcessId == Process.GetCurrentProcess().Id) break;
                 object pattern;
+                if (current.IsPassword) return new Activation { Message = "Password fields are not handled by EchoLen. Pause reading to type." };
+                if (current.ControlType == ControlType.Edit && !IsEditable(element)) return new Activation { Message = "This field is read only or unavailable." };
                 if (current.ControlType == ControlType.Edit || (current.ControlType == ControlType.Document && current.IsKeyboardFocusable))
                 { element.SetFocus(); return new Activation { Success = true, Typing = true }; }
                 string label = string.IsNullOrWhiteSpace(current.Name) ? target.Text : current.Name;

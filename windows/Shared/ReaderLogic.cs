@@ -9,6 +9,7 @@ namespace EchoLen.Logic
     {
         readonly Queue<Action> commands = new Queue<Action>();
         public void Enqueue(Action run) => commands.Enqueue(run);
+        public int Count => commands.Count;
         public void Clear() => commands.Clear();
         public void Resume(Func<bool> busy)
         {
@@ -18,13 +19,42 @@ namespace EchoLen.Logic
 
     public static class KeyboardPolicy
     {
-        public static bool Capture(int key, bool modified, bool ownWindow, bool navigating, bool hover, bool voiceEnabled = false)
+        public static bool Capture(int key, bool modified, bool ownWindow, bool navigating, bool hover, bool voiceEnabled = false, int inputKey = 0x74)
         {
             if (modified) return false;
             if (key >= 0x75 && key <= 0x79) return true;
             if (key == 0x1b) return hover || navigating || voiceEnabled;
             if (ownWindow) return false;
-            return navigating && (key >= 0x25 && key <= 0x28 || key == 0x0d);
+            return navigating && (key >= 0x25 && key <= 0x28 || key == 0x0d || (InputShortcut.Normalize(inputKey) != -1 && key == InputShortcut.Normalize(inputKey)));
+        }
+    }
+
+    public static class InputShortcut
+    {
+        // Zero is the default for settings saved before this shortcut existed.
+        public static readonly int[] Keys = { 0x74, 0x71, 0x72, 0x73, 0x7a, 0x7b, -1 };
+        public static int Normalize(int key) => key == 0 || !Keys.Contains(key) ? 0x74 : key;
+        public static string Label(int key) => Normalize(key) == -1 ? "Disabled" : "F" + (Normalize(key) - 0x6f);
+    }
+
+    public sealed class WindowPositions
+    {
+        readonly Dictionary<IntPtr, Target> saved = new Dictionary<IntPtr, Target>();
+        public void Remember(IntPtr window, Target target)
+        {
+            if (window == IntPtr.Zero || target == null) return;
+            saved[window] = target;
+            if (saved.Count > 32) saved.Remove(saved.Keys.First(k => k != window));
+        }
+        public bool Has(IntPtr window) => saved.ContainsKey(window);
+        public void Forget(IntPtr window) => saved.Remove(window);
+        public void Clear() => saved.Clear();
+        public Target Restore(IntPtr window, IEnumerable<Target> items)
+        {
+            if (!saved.TryGetValue(window, out var old)) return null;
+            var match = items.FirstOrDefault(t => t.Id == old.Id && t.OriginalName == old.OriginalName && t.Text == old.Text);
+            if (match == null) Forget(window);
+            return match;
         }
     }
 
@@ -53,7 +83,7 @@ namespace EchoLen.Logic
     {
         public string Id, Text, OriginalName;
         public double X, Y, Width, Height;
-        public bool Actionable, NeedsOcr;
+        public bool Actionable, NeedsOcr, Editable;
         public double Right => X + Width;
         public double Bottom => Y + Height;
         public double Cx => X + Width / 2;
@@ -85,6 +115,13 @@ namespace EchoLen.Logic
             var pool = beam.Count > 0 ? beam : candidates;
             return pool.OrderBy(t => t.Along + t.Gap * 2 + t.Across * .12)
                 .ThenBy(t => t.Across).Select(t => t.Item).FirstOrDefault();
+        }
+
+        public static Target NextEditable(IReadOnlyList<Target> items, Target origin)
+        {
+            return items.Where(t => t.Editable && t.Id != origin?.Id &&
+                (origin == null || t.Y > origin.Y + 3 || (Math.Abs(t.Y - origin.Y) <= 3 && t.X > origin.X + 3)))
+                .OrderBy(t => t.Y).ThenBy(t => t.X).FirstOrDefault();
         }
 
         public static string EnglishText(string text, bool englishOnly)

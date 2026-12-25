@@ -1,4 +1,4 @@
-# EchoLen Desktop 2.3.0 preview
+# EchoLen Desktop 2.4.0 preview
 
 Windows 10/11 x64 accessibility reader. Targets .NET Framework 4.8; uses WPF,
 Windows UI Automation and System.Speech, without external NuGet dependencies.
@@ -24,3 +24,11 @@ Voice navigation uses a separate opt-in System.Speech recognition engine. Only
 fixed English wake phrases are loaded. Microphone audio is not uploaded or
 stored. Output-overlap and confidence checks reject navigation/action commands
 during TTS, leaving only stop available. See QUICK-START.txt for setup.
+
+### 2.4 navigation efficiency
+Rapid arrow presses cancel speech and defer reading until the final item settles.
+F5 (customizable in F6 settings) selects the next visible editable field; Enter
+hands off for typing. Window-level selection memory is bounded, session-only,
+and restored only after a fresh matching snapshot. Browser tabs sharing a window
+do not receive separate history. First launch gives the full welcome; later
+launches use a short prompt.

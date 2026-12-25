@@ -60,6 +60,34 @@ namespace EchoLen.Tests
             Check(sequence == "move-open", "Enter resumes after arrow selection");
             queue.Enqueue(() => sequence += "-stale"); queue.Clear(); queue.Resume(() => false);
             Check(sequence == "move-open", "Invalidated navigation cannot open an old item");
+            Check(queue.Count == 0, "No queued input remains after cancellation");
+            Check(KeyboardPolicy.Capture(0x74, false, false, true, false), "F5 defaults to next input in keyboard mode");
+            Check(!KeyboardPolicy.Capture(0x74, false, false, false, false), "F5 works normally while typing");
+            Check(!KeyboardPolicy.Capture(0x74, false, true, true, false), "F5 is not captured in the settings panel");
+            Check(KeyboardPolicy.Capture(0x72, false, false, true, false, false, 0x72), "Customized next input shortcut is captured");
+            Check(!KeyboardPolicy.Capture(0x74, false, false, true, false, false, 0x72), "Changing shortcut releases the old key");
+            Check(!KeyboardPolicy.Capture(0x74, false, false, true, false, false, -1), "Disabled shortcut releases default key");
+            Check(!KeyboardPolicy.Capture(0x74, true, false, true, false), "Modified F5 is not captured");
+            Check(InputShortcut.Normalize(0) == 0x74 && InputShortcut.Label(0) == "F5", "Existing preferences get default shortcut");
+            var question = Item("question", 20, 60);
+            var answer = Item("answer", 20, 100); answer.Editable = true;
+            var nextAnswer = Item("next answer", 20, 180); nextAnswer.Editable = true;
+            var readonlyAnswer = Item("read only", 20, 80);
+            var fields = new[] { nextAnswer, question, answer, readonlyAnswer };
+            Check(Navigation.NextEditable(fields, null) == answer, "First shortcut selects first editable field");
+            Check(Navigation.NextEditable(fields, question) == answer, "Shortcut skips intervening noneditable text");
+            Check(Navigation.NextEditable(fields, answer) == nextAnswer, "Second shortcut advances to next editable field");
+            Check(Navigation.NextEditable(fields, nextAnswer) == null, "Last editable field does not wrap unexpectedly");
+            var positions = new WindowPositions();
+            var winA = new IntPtr(1); var winB = new IntPtr(2);
+            positions.Remember(winA, answer); positions.Remember(winB, question);
+            var movedAnswer = Item("answer", 50, 300); movedAnswer.Editable = true;
+            Check(positions.Restore(winA, new[] { movedAnswer }) == movedAnswer, "Window resume uses new geometry from fresh snapshot");
+            Check(positions.Restore(winB, fields) == question, "Different windows remember separate selections");
+            movedAnswer.Text = "Changed answer";
+            Check(positions.Restore(winA, new[] { movedAnswer }) == null && !positions.Has(winA), "Changed text invalidates remembered target");
+            positions.Clear();
+            Check(!positions.Has(winB), "Ending session clears remembered selections");
             var grammar = new System.Speech.Recognition.Grammar(VoiceNavigator.BuildGrammar(new System.Globalization.CultureInfo("en-US")));
             Check(grammar != null, "English command grammar compiles without a microphone");
             Check(!KeyboardPolicy.Capture(0x28, false, false, false, true), "Hover mode leaves ordinary arrows alone");
@@ -254,6 +282,10 @@ namespace EchoLen.Tests
                     });
                     Check(chosen, "Radio is actually selected, beyond successful method return");
                     var field = items.First(t => t.Text == "Type here");
+                    Check(field.Editable, "Native editable field is discovered");
+                    var blank = items.First(t => t.Text == "Text field");
+                    Check(blank.Editable && Navigation.NextEditable(items, field) == blank, "Blank unlabeled field is a valid next input");
+                    Check(!items.First(t => t.Text == "Read only sample").Editable, "Read-only field is excluded from input jumps");
                     Check((await reader.Activate(field)).Typing, "Enter on text field hands over for typing");
                     Check(!items.Any(t => t.Text.Contains("secret-password")), "Password contents never collected");
                     var button = items.First(t => t.Text == "Open sample");
@@ -329,6 +361,9 @@ namespace EchoLen.Tests
             stack.Children.Add(new RadioButton { Content = "Option Beta", GroupName = "quiz", Margin = new Thickness(8), FontSize = 20 });
             var text = new TextBox { Text = "Type here", Margin = new Thickness(8) };
             AutomationProperties.SetName(text, "Type here"); stack.Children.Add(text);
+            stack.Children.Add(new TextBox { Margin = new Thickness(8) });
+            var readOnly = new TextBox { Text = "Read only sample", IsReadOnly = true, Margin = new Thickness(8) };
+            AutomationProperties.SetName(readOnly, "Read only sample"); stack.Children.Add(readOnly);
             var password = new PasswordBox { Password = "secret-password", Margin = new Thickness(8) }; stack.Children.Add(password);
             var status = new TextBlock { Text = "Waiting" };
             var button = new Button { Content = "Open sample", Margin = new Thickness(8) };
@@ -358,7 +393,7 @@ namespace EchoLen.Tests
             stack.Children.Add(new Button { Content = "Download photo.png" });
             stack.Children.Add(new TextBlock { Text = "scan_002.png" });
             files.Items.Add(new ListBoxItem { Content = "holiday.jpg" });
-            app.Run(new Window { Title = "EchoLen UI Automation test fixture", Width = 600, Height = 580, Content = stack });
+            app.Run(new Window { Title = "EchoLen UI Automation test fixture", Width = 600, Height = 680, Content = stack });
         }
     }
 }
